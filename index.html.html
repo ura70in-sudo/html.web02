@@ -1,0 +1,4912 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PRIME RUNNER — Cute Math Edition</title>
+
+  <!-- Google Fonts: Kanit (Clean Cute Thai) + Nunito (Crisp Rounded Numbers) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r128 UMD -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS — BRIGHT ORANGE, WARM CREAM-WHITE & CHARCOAL
+       ========================================================================= */
+    :root {
+      --bg-cream: #FFF9F5;
+      --bg-white: #FFFFFF;
+      --bg-peach-soft: #FFE4D6;
+      --bg-peach-pale: #FFF1E8;
+      --bg-glass: rgba(255, 255, 255, 0.9);
+      --bg-glass-strong: rgba(255, 252, 249, 0.97);
+
+      --ink-black: #1F2024;
+      --ink-secondary: #555863;
+      --ink-muted: #848894;
+
+      --orange: #FF5A1F;
+      --orange-light: #FF7A45;
+      --orange-deep: #E0430B;
+      --orange-shadow: rgba(255, 90, 31, 0.22);
+      --orange-soft-shadow: rgba(255, 90, 31, 0.12);
+
+      --emerald: #10B981;
+      --emerald-soft: #E6F9F2;
+      --rose-heart: #FF4D6D;
+      --rose-soft: #FFF0F3;
+      --gold-star: #F59E0B;
+
+      --border-soft: rgba(31, 32, 36, 0.09);
+      --border-ink: rgba(31, 32, 36, 0.16);
+      --border-orange: rgba(255, 90, 31, 0.38);
+
+      --font-thai: "Kanit", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-num: "Nunito", "Kanit", sans-serif;
+
+      --radius-sm: 14px;
+      --radius-md: 20px;
+      --radius-lg: 26px;
+      --radius-pill: 9999px;
+
+      --ease-bouncy: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-cream);
+      color: var(--ink-black);
+      font-family: var(--font-thai);
+      line-height: 1.5;
+      touch-action: none;
+    }
+
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg-peach-pale);
+      border-radius: 99px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 90, 31, 0.36);
+      border-radius: 99px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 90, 31, 0.56);
+    }
+
+    .num-font {
+      font-family: var(--font-num);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================================================
+       2. 3D CANVAS VIEWPORT & VISUAL FEEDBACK OVERLAYS
+       ========================================================================= */
+    #canvas-container {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      overflow: hidden;
+      background: linear-gradient(180deg, #FFE8DA 0%, #FFF9F5 58%, #FFFFFF 100%);
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #webgl-fallback {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 2;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      background: linear-gradient(180deg, #FFE8DA 0%, #FFF9F5 65%, #FFFFFF 100%);
+      color: var(--ink-secondary);
+      text-align: center;
+      padding: 24px;
+    }
+
+    #webgl-fallback.active {
+      display: flex;
+    }
+
+    #focus-vignette {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 5;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at center, transparent 48%, rgba(255, 122, 69, 0.16) 84%, rgba(255, 90, 31, 0.34) 100%);
+      box-shadow: inset 0 0 85px rgba(255, 90, 31, 0.24);
+      transition: opacity 0.28s ease;
+    }
+
+    #focus-vignette.active {
+      opacity: 1;
+    }
+
+    #screen-flash {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 6;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+
+    #screen-flash.flash-correct {
+      background: radial-gradient(circle at center, rgba(16, 185, 129, 0.04) 40%, rgba(16, 185, 129, 0.28) 100%);
+      opacity: 1;
+    }
+
+    #screen-flash.flash-wrong {
+      background: radial-gradient(circle at center, rgba(255, 77, 109, 0.05) 35%, rgba(255, 77, 109, 0.32) 100%);
+      opacity: 1;
+    }
+
+    #danger-border {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 4;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    #danger-border.active {
+      opacity: 1;
+      animation: softWarnPulse 1.1s infinite alternate ease-in-out;
+    }
+
+    @keyframes softWarnPulse {
+      from {
+        box-shadow: inset 0 0 36px rgba(255, 77, 109, 0.18);
+      }
+      to {
+        box-shadow: inset 0 0 72px rgba(255, 77, 109, 0.38);
+      }
+    }
+
+    /* =========================================================================
+       3. IN-GAME HUD (BRIGHT FROSTED WHITE + ORANGE ACCENTS)
+       ========================================================================= */
+    #hud-layer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 20;
+      pointer-events: none;
+      padding: clamp(12px, 2vw, 20px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.32s var(--ease-smooth), transform 0.32s var(--ease-smooth);
+    }
+
+    #hud-layer.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hud-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .frosted-card {
+      background: var(--bg-glass);
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+      border: 1.5px solid var(--border-ink);
+      border-radius: var(--radius-md);
+      box-shadow: 0 12px 30px var(--orange-soft-shadow), 0 2px 8px rgba(31, 32, 36, 0.05);
+    }
+
+    /* Top-Left: Score, Hearts, Combo, Stars */
+    .hud-score-card {
+      padding: 12px 16px;
+      min-width: 176px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .hud-score-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .hud-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--orange);
+    }
+
+    .heart-count-badge {
+      font-family: var(--font-num);
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--rose-soft);
+      color: var(--rose-heart);
+      border: 1px solid rgba(255, 77, 109, 0.3);
+      white-space: nowrap;
+    }
+
+    .hearts-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 3px;
+      max-width: 162px;
+    }
+
+    .heart-icon {
+      width: 14px;
+      height: 14px;
+      transition: transform 0.25s var(--ease-bouncy), opacity 0.25s ease;
+    }
+
+    .heart-icon.filled {
+      fill: var(--rose-heart);
+      stroke: var(--rose-heart);
+      opacity: 1;
+    }
+
+    .heart-icon.empty {
+      fill: rgba(31, 32, 36, 0.08);
+      stroke: rgba(31, 32, 36, 0.18);
+      opacity: 0.55;
+      transform: scale(0.86);
+    }
+
+    .heart-icon.pop {
+      animation: heartPop 0.45s var(--ease-bouncy);
+    }
+
+    @keyframes heartPop {
+      0% { transform: scale(0.6); }
+      50% { transform: scale(1.45); }
+      100% { transform: scale(1); }
+    }
+
+    .hud-score-value {
+      font-size: clamp(1.5rem, 2.6vw, 2.05rem);
+      font-weight: 900;
+      line-height: 1.08;
+      color: var(--ink-black);
+    }
+
+    .hud-sub-metrics {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .combo-badge {
+      padding: 2px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--orange);
+      color: #FFFFFF;
+      font-size: 0.76rem;
+      font-weight: 800;
+      transition: transform 0.2s var(--ease-bouncy);
+    }
+
+    .combo-badge.bump {
+      transform: scale(1.22);
+    }
+
+    .star-counter {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: #B45309;
+      background: #FEF3C7;
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+    }
+
+    .star-dot {
+      color: var(--gold-star);
+    }
+
+    /* Top-Center: 10-Second Question & 3-Choice Preview HUD */
+    #math-hud-wrapper {
+      position: fixed;
+      top: clamp(10px, 1.8vw, 18px);
+      left: 50%;
+      transform: translate(-50%, -155%);
+      z-index: 25;
+      width: min(94vw, 620px);
+      pointer-events: none;
+      opacity: 0;
+      transition: transform 0.4s var(--ease-bouncy), opacity 0.28s ease;
+    }
+
+    #math-hud-wrapper.active {
+      transform: translate(-50%, 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .math-pill {
+      padding: 13px 18px 14px;
+      background: rgba(255, 255, 255, 0.96);
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
+      border: 2px solid var(--orange);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 18px 42px rgba(255, 90, 31, 0.18), 0 4px 12px rgba(31, 32, 36, 0.06);
+      text-align: center;
+    }
+
+    .math-pill-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .math-header-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .math-progress-badge {
+      font-family: var(--font-num);
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--ink-black);
+      color: #FFFFFF;
+    }
+
+    .math-topic-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 11px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-peach-pale);
+      color: var(--orange-deep);
+      font-weight: 600;
+    }
+
+    .math-topic-tag .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--orange);
+    }
+
+    .math-speed-tier {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      font-weight: 700;
+      font-size: 0.74rem;
+      background: #FFF0E6;
+      color: var(--orange-deep);
+      border: 1px solid var(--orange);
+      transition: all 0.2s ease;
+    }
+
+    .math-speed-tier.tier-lightning {
+      background: #FFF0E6;
+      color: var(--orange-deep);
+      border-color: var(--orange);
+    }
+
+    .math-speed-tier.tier-fast {
+      background: #ECFDF5;
+      color: #047857;
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    .math-speed-tier.tier-good {
+      background: #FEF7E0;
+      color: #B45309;
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    .math-speed-tier.tier-normal {
+      background: #F3F4F6;
+      color: var(--ink-secondary);
+      border-color: var(--border-ink);
+    }
+
+    .math-question-text {
+      font-size: clamp(1.12rem, 2.3vw, 1.46rem);
+      font-weight: 700;
+      color: var(--ink-black);
+      letter-spacing: 0.01em;
+      line-height: 1.35;
+      margin: 4px 0 9px;
+    }
+
+    .math-choices-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .choice-preview-card {
+      padding: 8px 8px 9px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border-ink);
+      background: var(--bg-cream);
+      color: var(--ink-black);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-family: var(--font-thai);
+      transition: all 0.18s var(--ease-bouncy);
+    }
+
+    .choice-preview-card:hover {
+      border-color: var(--orange-light);
+      transform: translateY(-2px);
+    }
+
+    .choice-preview-card.active-lane {
+      background: linear-gradient(135deg, var(--orange), var(--orange-light));
+      border-color: var(--orange-deep);
+      color: #FFFFFF;
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 8px 18px var(--orange-shadow);
+    }
+
+    .choice-lane-key {
+      font-family: var(--font-num);
+      font-size: 0.66rem;
+      font-weight: 700;
+      opacity: 0.8;
+      letter-spacing: 0.03em;
+    }
+
+    .choice-preview-card.active-lane .choice-lane-key {
+      opacity: 0.96;
+    }
+
+    .choice-value-text {
+      font-size: clamp(0.95rem, 1.8vw, 1.18rem);
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .math-timer-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .math-progress-track {
+      flex: 1;
+      height: 8px;
+      border-radius: 99px;
+      background: var(--bg-peach-soft);
+      overflow: hidden;
+    }
+
+    .math-progress-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--orange), var(--orange-light));
+      border-radius: 99px;
+      transition: width 0.06s linear;
+    }
+
+    .math-countdown-sec {
+      font-family: var(--font-num);
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--orange-deep);
+      min-width: 44px;
+      text-align: right;
+    }
+
+    .btn-turbo-dash {
+      padding: 6px 13px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background: var(--ink-black);
+      color: #FFFFFF;
+      font-family: var(--font-thai);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(31, 32, 36, 0.2);
+      transition: all 0.18s var(--ease-bouncy);
+    }
+
+    .btn-turbo-dash:hover:not(:disabled) {
+      background: var(--orange);
+      transform: translateY(-1px) scale(1.03);
+      box-shadow: 0 6px 16px var(--orange-shadow);
+    }
+
+    .btn-turbo-dash:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    /* Top-Right: Sound, Pause, Patrol Buddy & Focus Slow-Mo */
+    .hud-right-group {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 9px;
+      pointer-events: auto;
+    }
+
+    .hud-actions-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-ink);
+      background: var(--bg-glass);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+      color: var(--ink-black);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 18px var(--orange-soft-shadow);
+      transition: all 0.2s var(--ease-bouncy);
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-white);
+      border-color: var(--orange);
+      color: var(--orange);
+      transform: translateY(-2px);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .icon-btn svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .hud-status-card {
+      padding: 11px 14px;
+      min-width: 182px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .meter-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .meter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      color: var(--ink-secondary);
+      font-weight: 600;
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 99px;
+      background: rgba(31, 32, 36, 0.08);
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .meter-patrol {
+      background: linear-gradient(90deg, #10B981, #34D399);
+    }
+
+    .meter-patrol.close {
+      background: linear-gradient(90deg, var(--orange), var(--rose-heart));
+    }
+
+    .meter-focus {
+      background: linear-gradient(90deg, var(--orange), #FFA166);
+    }
+
+    #btn-focus-skill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      margin-top: 2px;
+      padding: 7px 11px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border-orange);
+      background: var(--bg-peach-pale);
+      color: var(--orange-deep);
+      font-family: var(--font-thai);
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s var(--ease-bouncy);
+    }
+
+    #btn-focus-skill:hover:not(:disabled) {
+      background: var(--orange);
+      color: #FFFFFF;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px var(--orange-shadow);
+    }
+
+    #btn-focus-skill:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #btn-focus-skill.active-skill {
+      background: var(--orange);
+      border-color: var(--orange-deep);
+      color: #FFFFFF;
+      box-shadow: 0 6px 18px var(--orange-shadow);
+    }
+
+    .kbd-hint {
+      font-family: var(--font-num);
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: rgba(31, 32, 36, 0.1);
+      color: inherit;
+    }
+
+    /* Encouraging Floating Toast */
+    #learning-toast {
+      position: fixed;
+      bottom: 92px;
+      left: 50%;
+      transform: translate(-50%, 24px) scale(0.92);
+      z-index: 30;
+      pointer-events: none;
+      opacity: 0;
+      padding: 10px 20px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.96);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+      border: 2px solid var(--border-soft);
+      box-shadow: 0 14px 32px rgba(31, 32, 36, 0.12);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--ink-black);
+      max-width: 92vw;
+      transition: transform 0.3s var(--ease-bouncy), opacity 0.25s ease;
+    }
+
+    #learning-toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+
+    #learning-toast.toast-success {
+      border-color: var(--emerald);
+      background: #F0FDF7;
+      color: #065F46;
+    }
+
+    #learning-toast.toast-error {
+      border-color: var(--rose-heart);
+      background: var(--rose-soft);
+      color: #9F1239;
+    }
+
+    #learning-toast.toast-info {
+      border-color: var(--orange);
+      background: var(--bg-peach-pale);
+      color: var(--orange-deep);
+    }
+
+    /* Mobile On-Screen Controls */
+    #mobile-controls {
+      position: fixed;
+      bottom: 18px;
+      left: 0;
+      right: 0;
+      z-index: 25;
+      padding: 0 20px;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    #mobile-controls.visible {
+      display: flex;
+    }
+
+    .mobile-pad-group {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .mobile-ctrl-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 18px;
+      border: 2px solid rgba(255, 90, 31, 0.3);
+      background: rgba(255, 255, 255, 0.9);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      color: var(--ink-black);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 10px 24px var(--orange-soft-shadow);
+      transition: transform 0.14s var(--ease-bouncy), background 0.15s ease;
+    }
+
+    .mobile-ctrl-btn:active {
+      transform: scale(0.9);
+      background: var(--orange);
+      color: #FFFFFF;
+      border-color: var(--orange);
+    }
+
+    .mobile-ctrl-btn svg {
+      width: 24px;
+      height: 24px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Countdown Overlay */
+    #countdown-overlay {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    #countdown-overlay.active {
+      opacity: 1;
+    }
+
+    #countdown-number {
+      font-family: var(--font-num);
+      font-size: clamp(4.5rem, 12vw, 7.2rem);
+      font-weight: 900;
+      color: var(--orange);
+      text-shadow: 0 0 0 #FFFFFF, 0 14px 32px rgba(255, 90, 31, 0.34);
+      animation: popScale 0.72s var(--ease-bouncy);
+    }
+
+    @keyframes popScale {
+      0% { transform: scale(1.65); opacity: 0; }
+      35% { transform: scale(1); opacity: 1; }
+      100% { transform: scale(0.88); opacity: 0.25; }
+    }
+
+    /* =========================================================================
+       4. BRIGHT FROSTED OVERLAYS & CUTE PRIME MODALS (ROUNDED 26PX)
+       ========================================================================= */
+    .overlay-backdrop {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(255, 245, 238, 0.58);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    .overlay-backdrop.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .prime-modal {
+      width: min(94vw, 800px);
+      max-height: 91vh;
+      overflow-y: auto;
+      background: var(--bg-glass-strong);
+      border: 1.5px solid var(--border-ink);
+      border-radius: var(--radius-lg);
+      padding: clamp(20px, 3vw, 32px);
+      box-shadow: 0 28px 70px rgba(255, 90, 31, 0.16), 0 6px 20px rgba(31, 32, 36, 0.08);
+      transform: translateY(18px) scale(0.97);
+      transition: transform 0.36s var(--ease-bouncy);
+    }
+
+    .overlay-backdrop.active .prime-modal {
+      transform: translateY(0) scale(1);
+    }
+
+    .brand-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .brand-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-peach-soft);
+      color: var(--orange-deep);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .brand-title {
+      font-family: var(--font-num);
+      font-size: clamp(1.95rem, 4.2vw, 2.7rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+      color: var(--ink-black);
+    }
+
+    .brand-title span {
+      color: var(--orange);
+    }
+
+    .brand-subtitle {
+      font-size: 0.92rem;
+      color: var(--ink-secondary);
+      margin-top: 6px;
+      max-width: 440px;
+    }
+
+    .header-quick-stats {
+      display: flex;
+      gap: 10px;
+    }
+
+    .mini-stat-box {
+      padding: 10px 15px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-white);
+      border: 1.5px solid var(--border-soft);
+      box-shadow: 0 6px 16px rgba(255, 90, 31, 0.08);
+      text-align: right;
+      min-width: 104px;
+    }
+
+    .mini-stat-box .val {
+      font-family: var(--font-num);
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--ink-black);
+    }
+
+    .mini-stat-box .lbl {
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .section-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      margin-bottom: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .section-pill-note {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--orange-deep);
+      background: var(--bg-peach-pale);
+      padding: 2px 9px;
+      border-radius: 99px;
+    }
+
+    .topic-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 9px;
+      margin-bottom: 18px;
+    }
+
+    .topic-card {
+      padding: 12px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-white);
+      border: 1.5px solid var(--border-soft);
+      color: var(--ink-secondary);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-family: var(--font-thai);
+      transition: all 0.2s var(--ease-bouncy);
+    }
+
+    .topic-card:hover {
+      border-color: var(--orange-light);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px var(--orange-soft-shadow);
+    }
+
+    .topic-card.selected {
+      background: var(--bg-peach-pale);
+      border-color: var(--orange);
+      color: var(--ink-black);
+      box-shadow: 0 8px 20px rgba(255, 90, 31, 0.18);
+    }
+
+    .topic-card .topic-icon {
+      font-family: var(--font-num);
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--orange);
+      margin-bottom: 2px;
+    }
+
+    .topic-card .topic-name {
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--ink-black);
+      line-height: 1.25;
+    }
+
+    .topic-card .topic-desc {
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+    }
+
+    .dual-config-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .segmented-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .seg-btn {
+      padding: 10px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-white);
+      border: 1.5px solid var(--border-soft);
+      color: var(--ink-secondary);
+      cursor: pointer;
+      text-align: center;
+      font-family: var(--font-thai);
+      transition: all 0.2s var(--ease-bouncy);
+    }
+
+    .seg-btn:hover {
+      border-color: var(--orange-light);
+      transform: translateY(-1px);
+    }
+
+    .seg-btn.selected {
+      background: var(--ink-black);
+      color: #FFFFFF;
+      border-color: var(--ink-black);
+      box-shadow: 0 8px 18px rgba(31, 32, 36, 0.18);
+    }
+
+    .seg-btn.hat-btn.selected {
+      background: var(--orange);
+      color: #FFFFFF;
+      border-color: var(--orange);
+      box-shadow: 0 8px 18px var(--orange-shadow);
+    }
+
+    .seg-btn .seg-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .seg-btn .seg-sub {
+      font-size: 0.68rem;
+      opacity: 0.82;
+      margin-top: 2px;
+    }
+
+    .cta-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      flex: 1.3;
+      min-width: 185px;
+      padding: 14px 24px;
+      border-radius: var(--radius-md);
+      border: none;
+      background: linear-gradient(135deg, var(--orange), var(--orange-light));
+      color: #FFFFFF;
+      font-family: var(--font-thai);
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      box-shadow: 0 12px 26px var(--orange-shadow);
+      transition: all 0.22s var(--ease-bouncy);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px) scale(1.01);
+      box-shadow: 0 16px 32px rgba(255, 90, 31, 0.34);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0) scale(0.97);
+    }
+
+    .btn-secondary {
+      padding: 13px 16px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-ink);
+      background: var(--bg-white);
+      color: var(--ink-black);
+      font-family: var(--font-thai);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.2s var(--ease-bouncy);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--orange);
+      color: var(--orange);
+      background: var(--bg-peach-pale);
+      transform: translateY(-1px);
+    }
+
+    .controls-strip {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px dashed rgba(31, 32, 36, 0.14);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.76rem;
+      color: var(--ink-secondary);
+    }
+
+    .key-group {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .key-cap {
+      font-family: var(--font-num);
+      font-size: 0.71rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 7px;
+      background: var(--bg-white);
+      border: 1px solid var(--border-ink);
+      color: var(--ink-black);
+      box-shadow: 0 2px 0 rgba(31, 32, 36, 0.08);
+    }
+
+    .toggle-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      font-weight: 500;
+      color: var(--ink-black);
+    }
+
+    .toggle-inline input {
+      accent-color: var(--orange);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+
+    /* =========================================================================
+       5. STAR RATING, SUMMARY, MISTAKE REVIEW, FORMULAS & MASTERY
+       ========================================================================= */
+    .star-rating-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 18px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--bg-peach-pale), #FFFFFF);
+      border: 1.5px solid var(--border-orange);
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .stars-display {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rating-star {
+      width: 32px;
+      height: 32px;
+      transition: transform 0.35s var(--ease-bouncy);
+    }
+
+    .rating-star.earned {
+      fill: var(--gold-star);
+      stroke: #D97706;
+    }
+
+    .rating-star.unearned {
+      fill: rgba(31, 32, 36, 0.08);
+      stroke: rgba(31, 32, 36, 0.16);
+    }
+
+    .rating-encourage {
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--ink-black);
+    }
+
+    .rating-sub {
+      font-size: 0.78rem;
+      color: var(--ink-secondary);
+    }
+
+    .modal-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 5px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-peach-pale);
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-thai);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--bg-white);
+      color: var(--ink-black);
+      box-shadow: 0 4px 12px rgba(255, 90, 31, 0.12);
+    }
+
+    .tab-badge {
+      font-family: var(--font-num);
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 1px 8px;
+      border-radius: 99px;
+      background: var(--orange);
+      color: #FFFFFF;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .summary-card {
+      padding: 14px 15px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-white);
+      border: 1.5px solid var(--border-soft);
+      box-shadow: 0 4px 12px rgba(31, 32, 36, 0.04);
+    }
+
+    .summary-card .s-label {
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+      font-weight: 500;
+    }
+
+    .summary-card .s-val {
+      font-family: var(--font-num);
+      font-size: 1.48rem;
+      font-weight: 900;
+      color: var(--ink-black);
+    }
+
+    .summary-card .s-val.emerald {
+      color: var(--emerald);
+    }
+
+    .summary-card .s-val.orange {
+      color: var(--orange);
+    }
+
+    .speed-breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .speed-tier-box {
+      padding: 10px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-white);
+      border: 1.5px solid var(--border-soft);
+      text-align: center;
+    }
+
+    .speed-tier-box .st-icon {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--orange-deep);
+    }
+
+    .speed-tier-box .st-count {
+      font-family: var(--font-num);
+      font-size: 1.22rem;
+      font-weight: 900;
+      color: var(--ink-black);
+      margin: 2px 0;
+    }
+
+    .speed-tier-box .st-pts {
+      font-size: 0.68rem;
+      color: var(--ink-muted);
+    }
+
+    .mistake-list {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      max-height: 320px;
+      overflow-y: auto;
+      padding-right: 4px;
+      margin-bottom: 18px;
+    }
+
+    .mistake-card {
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-white);
+      border: 1.5px solid var(--border-soft);
+      border-left: 4px solid var(--orange);
+    }
+
+    .mistake-topic {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 99px;
+      background: var(--bg-peach-pale);
+      color: var(--orange-deep);
+      margin-bottom: 6px;
+    }
+
+    .mistake-q {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--ink-black);
+      margin-bottom: 9px;
+    }
+
+    .mistake-answers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.82rem;
+    }
+
+    .ans-chip {
+      padding: 4px 10px;
+      border-radius: 9px;
+      font-weight: 600;
+    }
+
+    .ans-chip.wrong {
+      background: var(--rose-soft);
+      color: #BE123C;
+      border: 1px solid rgba(255, 77, 109, 0.3);
+    }
+
+    .ans-chip.right {
+      background: var(--emerald-soft);
+      color: #047857;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .mistake-steps {
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: var(--bg-cream);
+      border: 1px solid var(--border-soft);
+      font-size: 0.84rem;
+      color: var(--ink-secondary);
+      line-height: 1.58;
+    }
+
+    .mistake-steps strong {
+      color: var(--ink-black);
+    }
+
+    .empty-mistakes {
+      text-align: center;
+      padding: 32px 18px;
+      border-radius: var(--radius-md);
+      background: var(--emerald-soft);
+      border: 2px dashed rgba(16, 185, 129, 0.4);
+      color: #065F46;
+      margin-bottom: 18px;
+    }
+
+    .formula-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .formula-card {
+      padding: 15px 16px;
+      border-radius: var(--radius-md);
+      background: var(--bg-white);
+      border: 1.5px solid var(--border-soft);
+      box-shadow: 0 6px 16px rgba(255, 90, 31, 0.06);
+    }
+
+    .formula-card-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .formula-badge {
+      padding: 3px 9px;
+      border-radius: 8px;
+      background: var(--orange);
+      color: #FFFFFF;
+      font-family: var(--font-num);
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    .formula-card h3 {
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--ink-black);
+    }
+
+    .formula-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--ink-secondary);
+    }
+
+    .formula-list li {
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--bg-cream);
+      border: 1px solid rgba(255, 90, 31, 0.14);
+    }
+
+    .formula-list code {
+      font-family: var(--font-num);
+      font-weight: 800;
+      color: var(--orange-deep);
+    }
+
+    .mastery-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .mastery-item {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-white);
+      border: 1.5px solid var(--border-soft);
+    }
+
+    .mastery-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--ink-black);
+    }
+
+    .mastery-bar-bg {
+      height: 8px;
+      border-radius: 99px;
+      background: var(--bg-peach-pale);
+      overflow: hidden;
+    }
+
+    .mastery-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--orange), var(--emerald));
+      transition: width 0.5s ease;
+    }
+
+    /* Mobile Responsiveness */
+    @media (max-width: 740px) {
+      .dual-config-row {
+        grid-template-columns: 1fr;
+      }
+
+      .speed-breakdown-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .hud-score-card {
+        padding: 9px 12px;
+        min-width: 140px;
+      }
+
+      .hud-status-card {
+        padding: 9px 11px;
+        min-width: 146px;
+      }
+
+      #math-hud-wrapper {
+        top: 112px;
+        width: 95vw;
+      }
+
+      .math-pill {
+        padding: 10px 12px;
+      }
+
+      .choice-preview-card {
+        padding: 6px 4px;
+      }
+
+      .brand-header {
+        flex-direction: column;
+      }
+
+      .header-quick-stats {
+        width: 100%;
+      }
+
+      .mini-stat-box {
+        flex: 1;
+        text-align: left;
+      }
+    }
+
+    /* =========================================================================
+       6. FLOATING SCHOOL LOGOS (TOP-LEFT ON START MENU — WHITE BG CUTOUT)
+       ========================================================================= */
+    .school-logos {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 999;
+      pointer-events: none;
+    }
+
+    .school-logos img {
+      display: block;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+    }
+
+    .logo-nakaesa {
+      height: 74px;
+      width: auto;
+      border-radius: 0;
+    }
+
+    .logo-worldclass {
+      height: 58px;
+      width: auto;
+    }
+
+    @media (max-width: 1180px) {
+      .logo-nakaesa {
+        height: 56px;
+      }
+
+      .logo-worldclass {
+        height: 44px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================================
+       3D VIEWPORT & VISUAL FEEDBACK LAYERS
+       ========================================================================= -->
+  <div id="canvas-container" aria-label="3D Game Viewport"></div>
+  <div id="webgl-fallback">
+    <strong style="font-size: 1.2rem; color: #1F2024;">กำลังใช้งานโหมดหน้าจอ 2D ชั่วคราว</strong>
+    <p style="font-size: 0.9rem;">เบราว์เซอร์นี้ไม่รองรับ WebGL แต่คุณยังสามารถเล่นเกมตอบคำถามคณิตศาสตร์ 60 ข้อได้เต็มรูปแบบครับ</p>
+  </div>
+  <div id="focus-vignette"></div>
+  <div id="screen-flash"></div>
+  <div id="danger-border"></div>
+
+  <!-- Countdown Overlay -->
+  <div id="countdown-overlay">
+    <div id="countdown-number">3</div>
+  </div>
+
+  <!-- Encouraging Floating Toast -->
+  <div id="learning-toast" role="status" aria-live="polite"></div>
+
+  <!-- =========================================================================
+       IN-GAME HUD LAYER
+       ========================================================================= -->
+  <div id="hud-layer">
+    <div class="hud-top-row">
+      <!-- Top-Left: Hearts, Score, Combo & Golden Stars -->
+      <div class="frosted-card hud-score-card">
+        <div class="hud-score-head">
+          <span class="hud-label">PRIME SCORE</span>
+          <span id="hud-heart-badge" class="heart-count-badge">♥ 7/7</span>
+        </div>
+        <div id="hud-hearts" class="hearts-row" aria-label="Lives"></div>
+        <div id="hud-score" class="hud-score-value num-font">0</div>
+        <div class="hud-sub-metrics">
+          <span id="hud-combo" class="combo-badge num-font">×1</span>
+          <span class="star-counter num-font">
+            <span class="star-dot">★</span>
+            <span id="hud-stars">0</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Top-Right: Sound, Pause, Patrol Buddy Meter & Focus Slow-Mo -->
+      <div class="hud-right-group">
+        <div class="hud-actions-row">
+          <button type="button" id="btn-mute" class="icon-btn" title="เปิด/ปิดเสียง (M)" aria-label="Toggle Sound">
+            <svg id="icon-sound-on" viewBox="0 0 24 24">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="icon-sound-off" viewBox="0 0 24 24" style="display: none;">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+          <button type="button" id="btn-pause" class="icon-btn" title="พักชั่วคราว (P / Esc)" aria-label="Pause Game">
+            <svg viewBox="0 0 24 24">
+              <rect x="6" y="4" width="4" height="16" rx="1.5"></rect>
+              <rect x="14" y="4" width="4" height="16" rx="1.5"></rect>
+            </svg>
+          </button>
+        </div>
+
+        <div class="frosted-card hud-status-card">
+          <div class="meter-row">
+            <div class="meter-header">
+              <span>น้องหมาสารวัตร</span>
+              <span id="hud-patrol-text" style="color: var(--emerald);">ห่างไกล</span>
+            </div>
+            <div class="meter-track">
+              <div id="hud-patrol-bar" class="meter-fill meter-patrol" style="width: 100%;"></div>
+            </div>
+          </div>
+
+          <div class="meter-row">
+            <div class="meter-header">
+              <span>พลังชะลอเวลา</span>
+              <span id="hud-focus-pct" class="num-font">100%</span>
+            </div>
+            <div class="meter-track">
+              <div id="hud-focus-bar" class="meter-fill meter-focus" style="width: 100%;"></div>
+            </div>
+            <button type="button" id="btn-focus-skill" title="กด F เพื่อชะลอเวลา 50%">
+              <span>Focus Slow-Mo</span>
+              <span class="kbd-hint">F</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Center: 10-Second Question & 3-Choice Preview HUD -->
+  <div id="math-hud-wrapper">
+    <div class="math-pill">
+      <div class="math-pill-header">
+        <div class="math-header-left">
+          <span id="math-progress-badge" class="math-progress-badge">ข้อ 1 / 60</span>
+          <span class="math-topic-tag">
+            <span class="dot"></span>
+            <span id="math-topic-label">บวก ลบ คูณ หาร</span>
+          </span>
+        </div>
+        <span id="math-speed-tier" class="math-speed-tier tier-lightning">ไวสายฟ้า ⚡ +300</span>
+      </div>
+
+      <div id="math-question-display" class="math-question-text">7 + 5 = ?</div>
+
+      <!-- 3 Live Choice Cards (Click once to select lane, Click again to Turbo Dash) -->
+      <div class="math-choices-grid" id="math-choices-grid">
+        <button type="button" class="choice-preview-card" data-lane="0">
+          <span class="choice-lane-key">ซ้าย • A / 1</span>
+          <span class="choice-value-text" id="choice-val-0">11</span>
+        </button>
+        <button type="button" class="choice-preview-card active-lane" data-lane="1">
+          <span class="choice-lane-key">กลาง • W / 2</span>
+          <span class="choice-value-text" id="choice-val-1">12</span>
+        </button>
+        <button type="button" class="choice-preview-card" data-lane="2">
+          <span class="choice-lane-key">ขวา • D / 3</span>
+          <span class="choice-value-text" id="choice-val-2">13</span>
+        </button>
+      </div>
+
+      <div class="math-timer-row">
+        <div class="math-progress-track">
+          <div id="math-progress-fill" class="math-progress-fill"></div>
+        </div>
+        <span id="math-countdown-sec" class="math-countdown-sec">10.0s</span>
+        <button type="button" id="btn-turbo-dash" class="btn-turbo-dash" title="กด Space หรือ Enter เพื่อพุ่งตอบทันที">
+          <span>พุ่งตอบเลย! ⚡</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Optional On-Screen Mobile / Clickable Controls -->
+  <div id="mobile-controls">
+    <div class="mobile-pad-group">
+      <button type="button" id="m-btn-left" class="mobile-ctrl-btn" aria-label="Move Left">
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </button>
+      <button type="button" id="m-btn-right" class="mobile-ctrl-btn" aria-label="Move Right">
+        <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
+    </div>
+    <div class="mobile-pad-group">
+      <button type="button" id="m-btn-slide" class="mobile-ctrl-btn" aria-label="Slide">
+        <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </button>
+      <button type="button" id="m-btn-jump" class="mobile-ctrl-btn" aria-label="Jump">
+        <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MAIN MENU OVERLAY
+       ========================================================================= -->
+  <div id="menu-overlay" class="overlay-backdrop active">
+
+    <div class="prime-modal">
+      <div class="brand-header">
+        <div>
+          <div class="brand-kicker">✦ 3D CUTE MATH RUNNER</div>
+          <h1 class="brand-title">PRIME <span>RUNNER</span></h1>
+          <p class="brand-subtitle">
+            วิ่งเล่นเก็บดาว หนีน้องหมาสารวัตรตัวกลม และพุ่งเข้าประตูคำตอบคณิตศาสตร์ครบ 60 ข้อ เรียงจากง่ายที่สุดไปยาก!
+          </p>
+        </div>
+        <div class="header-quick-stats">
+          <div class="mini-stat-box">
+            <div id="menu-high-score" class="val">0</div>
+            <div class="lbl">สถิติสูงสุด</div>
+          </div>
+          <div class="mini-stat-box">
+            <div id="menu-accuracy" class="val" style="color: var(--orange);">0%</div>
+            <div class="lbl">ความแม่นยำ</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Topic Selector (5 Chapters + Full 60-Question Course) -->
+      <div class="section-title">
+        <span>เลือกบทเรียนคณิตศาสตร์ (เรียงจากง่าย → ยาก)</span>
+        <span class="section-pill-note">ครบ 60 ข้อ • 5 บทเรียน</span>
+      </div>
+      <div class="topic-grid" id="topic-selector">
+        <button type="button" class="topic-card selected" data-topic="all">
+          <span class="topic-icon">60 ข้อ ✦</span>
+          <span class="topic-name">ครบคอร์ส 60 ข้อ</span>
+          <span class="topic-desc">บวกลบ → สองตัวแปร</span>
+        </button>
+        <button type="button" class="topic-card" data-topic="arith">
+          <span class="topic-icon">+ − × ÷</span>
+          <span class="topic-name">บวก ลบ คูณ หาร</span>
+          <span class="topic-desc">ข้อ 1–30 • พื้นฐาน</span>
+        </button>
+        <button type="button" class="topic-card" data-topic="linear1">
+          <span class="topic-icon">ax + b</span>
+          <span class="topic-name">สมการตัวแปรเดียว</span>
+          <span class="topic-desc">ข้อ 31–38 • สมบัติเท่ากัน</span>
+        </button>
+        <button type="button" class="topic-card" data-topic="roots">
+          <span class="topic-icon">√n • ∛n</span>
+          <span class="topic-name">รากและกรณฑ์ / รูท</span>
+          <span class="topic-desc">ข้อ 39–46 • ถอดรูท</span>
+        </button>
+        <button type="button" class="topic-card" data-topic="real">
+          <span class="topic-icon">ℝ • |x|</span>
+          <span class="topic-name">จำนวนจริง</span>
+          <span class="topic-desc">ข้อ 47–53 • ตรรกยะ</span>
+        </button>
+        <button type="button" class="topic-card" data-topic="linear2">
+          <span class="topic-icon">(x, y)</span>
+          <span class="topic-name">สมการสองตัวแปร</span>
+          <span class="topic-desc">ข้อ 54–60 • ระบบสมการ</span>
+        </button>
+      </div>
+
+      <!-- Difficulty + Cute Headwear Customization -->
+      <div class="dual-config-row">
+        <div>
+          <div class="section-title">
+            <span>ระดับความยาก &amp; หัวใจ</span>
+            <span class="section-pill-note">10 / 7 / 4 ดวง</span>
+          </div>
+          <div class="segmented-grid" id="difficulty-selector">
+            <button type="button" class="seg-btn" data-diff="easy">
+              <div class="seg-title">โหมดง่าย</div>
+              <div class="seg-sub">♥ 10 ดวง • ชิลล์</div>
+            </button>
+            <button type="button" class="seg-btn selected" data-diff="normal">
+              <div class="seg-title">พื้นฐานปานกลาง</div>
+              <div class="seg-sub">♥ 7 ดวง • กำลังดี</div>
+            </button>
+            <button type="button" class="seg-btn" data-diff="hard">
+              <div class="seg-title">ท้าทาย</div>
+              <div class="seg-sub">♥ 4 ดวง • สปีดไว</div>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">
+            <span>แต่งตัวละครน่ารักๆ</span>
+            <span class="section-pill-note">เปลี่ยนได้ทันที</span>
+          </div>
+          <div class="segmented-grid" id="headwear-selector">
+            <button type="button" class="seg-btn hat-btn selected" data-hat="cat">
+              <div class="seg-title">หูแมว</div>
+              <div class="seg-sub">เหมียวแสด</div>
+            </button>
+            <button type="button" class="seg-btn hat-btn" data-hat="bunny">
+              <div class="seg-title">หูกระต่าย</div>
+              <div class="seg-sub">ดุ๊กดิ๊ก</div>
+            </button>
+            <button type="button" class="seg-btn hat-btn" data-hat="cap">
+              <div class="seg-title">หมวกแก๊ปสีแสด</div>
+              <div class="seg-sub">เท่น่ารัก</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary Action Buttons -->
+      <div class="cta-row">
+        <button type="button" id="btn-start-game" class="btn-primary">
+          <span>เริ่มวิ่งกันเลย!</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
+        </button>
+        <button type="button" id="btn-open-formulas" class="btn-secondary">สรุปสูตรน่ารักๆ</button>
+        <button type="button" id="btn-open-stats" class="btn-secondary">สถิติการเรียน</button>
+      </div>
+
+      <!-- Controls Hint & Mobile Controls Toggle -->
+      <div class="controls-strip">
+        <div class="key-group">
+          <span class="key-cap">A</span><span class="key-cap">D</span> / <span class="key-cap">1</span><span class="key-cap">2</span><span class="key-cap">3</span> เลือกเลน
+          &nbsp;•&nbsp;
+          <span class="key-cap">Space</span> / <span class="key-cap">Enter</span> พุ่งตอบไว! ⚡
+          &nbsp;•&nbsp;
+          <span class="key-cap">W</span> กระโดด
+          &nbsp;•&nbsp;
+          <span class="key-cap">S</span> สไลด์
+          &nbsp;•&nbsp;
+          <span class="key-cap">F</span> ชะลอเวลา
+        </div>
+        <label class="toggle-inline">
+          <input type="checkbox" id="toggle-mobile-btns" />
+          <span>ปุ่มกดบนหน้าจอ</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       CUTE FORMULA CHEAT SHEET MODAL (5 CHAPTERS)
+       ========================================================================= -->
+  <div id="formula-overlay" class="overlay-backdrop">
+    <div class="prime-modal">
+      <div class="brand-header" style="margin-bottom: 14px;">
+        <div>
+          <div class="brand-kicker">+ MATH CHEAT SHEET (5 CHAPTERS)</div>
+          <h2 class="brand-title" style="font-size: 1.75rem;">สรุปสูตร<span>น่ารักๆ</span> ก่อนลงสนาม</h2>
+        </div>
+        <button type="button" id="btn-close-formulas" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="formula-grid">
+        <div class="formula-card">
+          <div class="formula-card-head">
+            <span class="formula-badge">1</span>
+            <h3>บวก ลบ คูณ หาร (ข้อ 1–30)</h3>
+          </div>
+          <ul class="formula-list">
+            <li>ลำดับการคิด: ทำใน <code>(วงเล็บ)</code> ก่อน → คูณ/หาร <code>× ÷</code> → บวก/ลบ <code>+ −</code></li>
+            <li>จำนวนเต็มลบ: <code>(-a) × (-b) = +ab</code> และลบคูณบวกได้ค่าติดลบ</li>
+            <li>ตอบภายใน <code>3 วิ</code> กด <code>Space</code> พุ่งตอบรับ <code>+300 คะแนน</code> ทันที!</li>
+          </ul>
+        </div>
+
+        <div class="formula-card">
+          <div class="formula-card-head">
+            <span class="formula-badge">2</span>
+            <h3>สมการตัวแปรเดียว (ข้อ 31–38)</h3>
+          </div>
+          <ul class="formula-list">
+            <li>ใช้สมบัติการเท่ากัน: บวก ลบ คูณ หรือหาร ด้วยจำนวนเดียวกันทั้งสองข้างของสมการ</li>
+            <li><code>ax + b = c</code> → บวกด้วยจำนวนตรงข้ามของ <code>b</code> ทั้งสองข้างของสมการ แล้วค่อยหารด้วย <code>a</code> ทั้งสองข้างของสมการ</li>
+            <li>เจอวงเล็บ <code>a(x - b) = c</code> → หารด้วย <code>a</code> ทั้งสองข้างจะคิดไวมาก!</li>
+          </ul>
+        </div>
+
+        <div class="formula-card">
+          <div class="formula-card-head">
+            <span class="formula-badge">3</span>
+            <h3>รากและกรณฑ์ / รูท (ข้อ 39–46)</h3>
+          </div>
+          <ul class="formula-list">
+            <li><code>√(a²) = a</code> (เช่น √16 = 4, √81 = 9) และ <code>∛(a³) = a</code> (เช่น ∛27 = 3)</li>
+            <li>หารกรณฑ์: <code>√a ÷ √b = √(a ÷ b)</code> (เช่น √50 ÷ √2 = √25 = 5)</li>
+            <li>บวกกรณฑ์ชนิดเดียวกัน: <code>2√3 + 5√3 = 7√3</code></li>
+          </ul>
+        </div>
+
+        <div class="formula-card">
+          <div class="formula-card-head">
+            <span class="formula-badge">4</span>
+            <h3>จำนวนจริง ℝ (ข้อ 47–53)</h3>
+          </div>
+          <ul class="formula-list">
+            <li><strong>ตรรกยะ:</strong> เศษส่วน ทศนิยมรู้จบ/ซ้ำ รูทถอดลงตัว (เช่น √9 = 3)</li>
+            <li><strong>อตรรกยะ:</strong> <code>π</code>, <code>√2</code>, <code>√3</code> ทศนิยมไม่รู้จบไม่ซ้ำ</li>
+            <li><strong>ค่าสัมบูรณ์</strong> <code>|a|</code> เป็นบวกเสมอ • ผกผันบวกของ <code>-a</code> คือ <code>a</code> • <code>0.333... = 1/3</code></li>
+          </ul>
+        </div>
+
+        <div class="formula-card">
+          <div class="formula-card-head">
+            <span class="formula-badge">5</span>
+            <h3>สมการสองตัวแปร (ข้อ 54–60)</h3>
+          </div>
+          <ul class="formula-list">
+            <li>วิธีแทนค่า: ถ้ารู้ค่า <code>x</code> แล้ว แทนลงในสมการหาค่า <code>y</code> ได้เลย</li>
+            <li>สูตรลัด <code>x + y = S</code> และ <code>x - y = D</code>:<br /><code>x = (S + D) ÷ 2</code> และ <code>y = (S - D) ÷ 2</code></li>
+            <li>คู่อันดับ <code>(x, y)</code> ตัวหน้าคือ <code>x</code> ตัวหลังคือ <code>y</code></li>
+          </ul>
+        </div>
+      </div>
+
+      <button type="button" id="btn-formulas-done" class="btn-primary" style="width: 100%;">จำสูตรครบแล้ว พร้อมวิ่งเลย!</button>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       PAUSE OVERLAY
+       ========================================================================= -->
+  <div id="pause-overlay" class="overlay-backdrop">
+    <div class="prime-modal" style="max-width: 430px; text-align: center;">
+      <div class="brand-kicker" style="margin: 0 auto 10px;">✦ PAUSED</div>
+      <h2 class="brand-title" style="font-size: 1.9rem; margin-bottom: 8px;">พักเหนื่อยแป๊บนึงนะ</h2>
+      <p style="color: var(--ink-secondary); font-size: 0.9rem; margin-bottom: 22px;">
+        น้องหมาสารวัตรรออยู่ข้างหลัง พร้อมเมื่อไหร่กดลุยต่อได้เลย!
+      </p>
+      <div class="cta-row" style="flex-direction: column;">
+        <button type="button" id="btn-resume" class="btn-primary" style="width: 100%;">วิ่งต่อเลย (P)</button>
+        <button type="button" id="btn-restart-pause" class="btn-secondary" style="width: 100%;">เริ่มรอบใหม่</button>
+        <button type="button" id="btn-menu-pause" class="btn-secondary" style="width: 100%;">กลับหน้าหลัก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       GAME OVER, STAR RATING & MISTAKE REVIEW OVERLAY
+       ========================================================================= -->
+  <div id="gameover-overlay" class="overlay-backdrop">
+    <div class="prime-modal">
+      <div class="brand-header" style="margin-bottom: 14px;">
+        <div>
+          <div class="brand-kicker" id="gameover-reason">✦ จบรอบการวิ่งแล้ว!</div>
+          <h2 class="brand-title" style="font-size: clamp(1.65rem, 3.5vw, 2.2rem);">สรุปคะแนนความเก่ง</h2>
+        </div>
+        <div class="mini-stat-box">
+          <div id="go-high-score" class="val" style="color: var(--orange);">0</div>
+          <div class="lbl">สถิติสูงสุด</div>
+        </div>
+      </div>
+
+      <!-- Star Rating Banner (1-3 Stars) -->
+      <div class="star-rating-banner">
+        <div>
+          <div id="go-encourage-title" class="rating-encourage">เก่งมากเลย! ทำได้ดีสุดๆ</div>
+          <div id="go-encourage-sub" class="rating-sub">ลองทบทวนข้อที่พลาดด้านล่างเพื่อเก็บ 3 ดาวเต็มนะ</div>
+        </div>
+        <div id="go-stars-container" class="stars-display" aria-label="Star Rating">
+          <svg class="rating-star earned" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          <svg class="rating-star earned" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          <svg class="rating-star unearned" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+        </div>
+      </div>
+
+      <!-- Tabs: Summary vs Mistake Review -->
+      <div class="modal-tabs">
+        <button type="button" class="tab-btn active" data-tab="tab-summary">สรุปผลรอบนี้</button>
+        <button type="button" class="tab-btn" data-tab="tab-mistakes">
+          ทบทวนข้อที่พลาด
+          <span id="mistake-count-badge" class="tab-badge">0</span>
+        </button>
+      </div>
+
+      <!-- Tab 1: Run Summary -->
+      <div id="tab-summary" class="tab-panel active">
+        <div class="summary-grid">
+          <div class="summary-card">
+            <div class="s-label">คะแนนรวม</div>
+            <div id="go-score" class="s-val">0</div>
+          </div>
+          <div class="summary-card">
+            <div class="s-label">ตอบถูก / ทั้งหมด</div>
+            <div id="go-solved" class="s-val emerald">0 / 60</div>
+          </div>
+          <div class="summary-card">
+            <div class="s-label">ความแม่นยำรอบนี้</div>
+            <div id="go-accuracy" class="s-val">0%</div>
+          </div>
+          <div class="summary-card">
+            <div class="s-label">เวลาตอบเฉลี่ย</div>
+            <div id="go-avg-time" class="s-val orange">0.0 วิ</div>
+          </div>
+        </div>
+
+        <div class="section-title"><span>สถิติความไวในการตอบ (Speed Bonus)</span></div>
+        <div class="speed-breakdown-grid">
+          <div class="speed-tier-box">
+            <div class="st-icon">⚡ ไวสายฟ้า</div>
+            <div id="go-tier-lightning" class="st-count">0</div>
+            <div class="st-pts">0–3 วิ (+300)</div>
+          </div>
+          <div class="speed-tier-box">
+            <div class="st-icon">✨ เร็วมาก</div>
+            <div id="go-tier-fast" class="st-count">0</div>
+            <div class="st-pts">3.1–5 วิ (+200)</div>
+          </div>
+          <div class="speed-tier-box">
+            <div class="st-icon">🌟 ดีมาก</div>
+            <div id="go-tier-good" class="st-count">0</div>
+            <div class="st-pts">5.1–7 วิ (+150)</div>
+          </div>
+          <div class="speed-tier-box">
+            <div class="st-icon">🧡 ทันเวลา</div>
+            <div id="go-tier-normal" class="st-count">0</div>
+            <div class="st-pts">7.1–10 วิ (+100)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Detailed Mistake Review -->
+      <div id="tab-mistakes" class="tab-panel">
+        <div id="mistake-list-container" class="mistake-list"></div>
+      </div>
+
+      <div class="cta-row">
+        <button type="button" id="btn-play-again" class="btn-primary">วิ่งใหม่อีกรอบ!</button>
+        <button type="button" id="btn-go-menu" class="btn-secondary">เปลี่ยนบทเรียน / หน้าหลัก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       STATS & LEARNING MASTERY MODAL
+       ========================================================================= -->
+  <div id="stats-overlay" class="overlay-backdrop">
+    <div class="prime-modal" style="max-width: 580px;">
+      <div class="brand-header" style="margin-bottom: 14px;">
+        <div>
+          <div class="brand-kicker">✦ LEARNING PROGRESS</div>
+          <h2 class="brand-title" style="font-size: 1.75rem;">สถิติความ<span>เก่ง</span>สะสม</h2>
+        </div>
+        <button type="button" id="btn-close-stats" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="summary-grid" style="margin-bottom: 16px;">
+        <div class="summary-card">
+          <div class="s-label">สถิติสูงสุด</div>
+          <div id="st-high-score" class="s-val">0</div>
+        </div>
+        <div class="summary-card">
+          <div class="s-label">ตอบถูกสะสม</div>
+          <div id="st-total-correct" class="s-val emerald">0</div>
+        </div>
+        <div class="summary-card">
+          <div class="s-label">ดาวที่เก็บได้</div>
+          <div id="st-total-stars" class="s-val orange">0</div>
+        </div>
+      </div>
+
+      <div class="section-title"><span>ความแม่นยำแยกตามบทเรียน (5 บท)</span></div>
+      <div id="mastery-list-container" class="mastery-list"></div>
+
+      <div class="cta-row">
+        <button type="button" id="btn-reset-stats" class="btn-secondary" style="color: #BE123C; border-color: rgba(255, 77, 109, 0.35);">ล้างสถิติทั้งหมด</button>
+        <button type="button" id="btn-stats-done" class="btn-primary">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       CORE ES6 JAVASCRIPT ENGINE (ZERO SYNTAX ERRORS, 60 QUESTIONS / 5 CHAPTERS)
+       ========================================================================= -->
+  <script>
+    "use strict";
+
+    /* =========================================================================
+       MODULE 1: CONFIGURATION, DIFFICULTY & ENCOURAGING THAI PHRASES
+       ========================================================================= */
+    const CONFIG = {
+      LANES: [-2.75, 0, 2.75],
+      LANE_WIDTH: 2.75,
+      TRACK_WIDTH: 9.4,
+      PLAYER_Z: 0,
+      QUESTION_PREVIEW_SECONDS: 10.0,
+      DASH_DURATION: 0.34,
+
+      GRAVITY: -36,
+      JUMP_VELOCITY: 14.4,
+      SLIDE_DURATION: 0.72,
+      LANE_SWITCH_SPEED: 16.5,
+
+      DIFFICULTIES: {
+        easy: {
+          label: "โหมดง่าย",
+          hearts: 10,
+          baseSpeed: 18.5,
+          maxSpeed: 24,
+          accel: 0.04,
+          obstacleInterval: 2.5,
+          restBetweenGates: 1.5
+        },
+        normal: {
+          label: "พื้นฐานปานกลาง",
+          hearts: 7,
+          baseSpeed: 22.0,
+          maxSpeed: 29,
+          accel: 0.06,
+          obstacleInterval: 1.9,
+          restBetweenGates: 1.3
+        },
+        hard: {
+          label: "ท้าทาย",
+          hearts: 4,
+          baseSpeed: 26.0,
+          maxSpeed: 34,
+          accel: 0.08,
+          obstacleInterval: 1.5,
+          restBetweenGates: 1.15
+        }
+      },
+
+      TOPICS: {
+        all: { name: "ครบคอร์ส 60 ข้อ" },
+        arith: { name: "บวก ลบ คูณ หาร" },
+        linear1: { name: "สมการตัวแปรเดียว" },
+        roots: { name: "รากและกรณฑ์ / รูท" },
+        real: { name: "จำนวนจริง" },
+        linear2: { name: "สมการสองตัวแปร" }
+      },
+
+      SPEED_TIERS: [
+        { id: "lightning", maxSec: 3.0, points: 300, label: "ไวสายฟ้า ⚡", css: "tier-lightning" },
+        { id: "fast", maxSec: 5.0, points: 200, label: "เร็วมาก ✨", css: "tier-fast" },
+        { id: "good", maxSec: 7.0, points: 150, label: "ดีมาก 🌟", css: "tier-good" },
+        { id: "normal", maxSec: 10.5, points: 100, label: "ทันเวลา 🧡", css: "tier-normal" }
+      ],
+
+      COLORS: {
+        sky: 0xFFF3EB,
+        fog: 0xFFF6F0,
+        orange: 0xFF5A1F,
+        orangeLight: 0xFF8252,
+        peachSoft: 0xFFE4D6,
+        white: 0xFFFFFF,
+        charcoal: 0x1F2024,
+        emerald: 0x10B981,
+        rose: 0xFF4D6D,
+        gold: 0xF59E0B,
+        blush: 0xFF9EB5
+      },
+
+      PRAISE_MESSAGES: [
+        "เก่งมากเลย!",
+        "สุดยอดไปเลย!",
+        "คิดไวเป๊ะมาก!",
+        "เยี่ยมยอดเลยนะ!",
+        "น่ารักมาก ตอบถูกเป๊ะ!"
+      ],
+
+      ENCOURAGE_TRY_AGAIN: [
+        "ไม่เป็นไรนะ ลองใหม่อีกนิด!",
+        "เกือบถูกแล้ว สู้ๆ นะ!",
+        "ไม่เป็นไร เดี๋ยวข้อหน้าเอาคืน!"
+      ],
+
+      FOCUS_TIME_SCALE: 0.5,
+      FOCUS_DRAIN_RATE: 26,
+      FOCUS_PASSIVE_REGEN: 5.0
+    };
+
+    /* =========================================================================
+       MODULE 2: SAFE STORAGE MANAGER (localStorage)
+       ========================================================================= */
+    const StorageManager = (function () {
+      const KEY = "prime_runner_cute_math_60q_v1";
+
+      const defaultData = {
+        highScore: 0,
+        highScoresByTopic: {},
+        totalStars: 0,
+        totalAnswered: 0,
+        totalCorrect: 0,
+        topicStats: {
+          arith: { correct: 0, total: 0 },
+          linear1: { correct: 0, total: 0 },
+          roots: { correct: 0, total: 0 },
+          real: { correct: 0, total: 0 },
+          linear2: { correct: 0, total: 0 }
+        },
+        settings: {
+          muted: false,
+          mobileControls: false,
+          topic: "all",
+          difficulty: "normal",
+          headwear: "cat"
+        }
+      };
+
+      function cloneDefault() {
+        return JSON.parse(JSON.stringify(defaultData));
+      }
+
+      function load() {
+        try {
+          const raw = localStorage.getItem(KEY);
+          if (!raw) return cloneDefault();
+          const parsed = JSON.parse(raw);
+          const base = cloneDefault();
+          return {
+            highScore: typeof parsed.highScore === "number" ? parsed.highScore : 0,
+            highScoresByTopic: Object.assign({}, parsed.highScoresByTopic || {}),
+            totalStars: typeof parsed.totalStars === "number" ? parsed.totalStars : 0,
+            totalAnswered: typeof parsed.totalAnswered === "number" ? parsed.totalAnswered : 0,
+            totalCorrect: typeof parsed.totalCorrect === "number" ? parsed.totalCorrect : 0,
+            topicStats: Object.assign(base.topicStats, parsed.topicStats || {}),
+            settings: Object.assign(base.settings, parsed.settings || {})
+          };
+        } catch (err) {
+          return cloneDefault();
+        }
+      }
+
+      function save(data) {
+        try {
+          localStorage.setItem(KEY, JSON.stringify(data));
+        } catch (err) {
+          // Ignore storage quota or iframe restrictions safely
+        }
+      }
+
+      function resetStats(currentData) {
+        const fresh = cloneDefault();
+        fresh.settings = Object.assign({}, currentData.settings);
+        save(fresh);
+        return fresh;
+      }
+
+      return { load: load, save: save, resetStats: resetStats };
+    })();
+
+    /* =========================================================================
+       MODULE 3: SOFT WEB AUDIO API SOUND ENGINE (MARIMBA / CHIME TONES)
+       ========================================================================= */
+    const SoundEngine = (function () {
+      let ctx = null;
+      let muted = false;
+
+      function init() {
+        if (ctx) {
+          if (ctx.state === "suspended") {
+            ctx.resume().catch(function () {});
+          }
+          return;
+        }
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            ctx = new AudioCtx();
+          }
+        } catch (err) {
+          ctx = null;
+        }
+      }
+
+      function playTone(freq, duration, type, volume, delay) {
+        if (muted) return;
+        init();
+        if (!ctx) return;
+        try {
+          const start = ctx.currentTime + (delay || 0);
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type || "sine";
+          osc.frequency.setValueAtTime(freq, start);
+
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.exponentialRampToValueAtTime(volume || 0.14, start + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + duration + 0.02);
+        } catch (err) {
+          // Ignore audio playback errors safely
+        }
+      }
+
+      return {
+        init: init,
+        setMuted: function (val) { muted = Boolean(val); },
+        isMuted: function () { return muted; },
+        playClick: function () {
+          playTone(660, 0.07, "sine", 0.1, 0);
+        },
+        playLaneSwitch: function () {
+          playTone(440, 0.06, "triangle", 0.08, 0);
+          playTone(587, 0.06, "triangle", 0.07, 0.03);
+        },
+        playJump: function () {
+          playTone(360, 0.08, "sine", 0.1, 0);
+          playTone(540, 0.12, "sine", 0.1, 0.05);
+        },
+        playSlide: function () {
+          playTone(320, 0.09, "triangle", 0.08, 0);
+          playTone(220, 0.1, "triangle", 0.07, 0.04);
+        },
+        playDash: function () {
+          playTone(523, 0.08, "triangle", 0.12, 0);
+          playTone(784, 0.1, "triangle", 0.12, 0.04);
+          playTone(1046, 0.14, "sine", 0.12, 0.08);
+        },
+        playStarCoin: function () {
+          playTone(880, 0.08, "sine", 0.1, 0);
+          playTone(1174, 0.12, "sine", 0.1, 0.05);
+        },
+        playCorrect: function () {
+          playTone(523.25, 0.12, "sine", 0.14, 0);
+          playTone(659.25, 0.12, "sine", 0.14, 0.07);
+          playTone(783.99, 0.18, "sine", 0.15, 0.14);
+        },
+        playStreakFanfare: function () {
+          playTone(523.25, 0.11, "sine", 0.14, 0);
+          playTone(659.25, 0.11, "sine", 0.14, 0.06);
+          playTone(783.99, 0.11, "sine", 0.15, 0.12);
+          playTone(1046.5, 0.24, "sine", 0.16, 0.18);
+        },
+        playWrong: function () {
+          playTone(260, 0.14, "triangle", 0.13, 0);
+          playTone(195, 0.22, "triangle", 0.13, 0.1);
+        },
+        playFocusOn: function () {
+          playTone(440, 0.14, "sine", 0.1, 0);
+          playTone(330, 0.2, "sine", 0.1, 0.08);
+        },
+        playFocusOff: function () {
+          playTone(330, 0.1, "sine", 0.09, 0);
+          playTone(494, 0.14, "sine", 0.09, 0.06);
+        },
+        playCountdown: function (isGo) {
+          if (isGo) {
+            playTone(784, 0.12, "sine", 0.14, 0);
+            playTone(1046.5, 0.22, "sine", 0.15, 0.08);
+          } else {
+            playTone(523.25, 0.12, "sine", 0.12, 0);
+          }
+        }
+      };
+    })();
+
+    /* =========================================================================
+       MODULE 4: VERIFIED 60-QUESTION BANK (5 CHAPTERS, EASIEST -> HARDEST)
+       ========================================================================= */
+    const MathEngine = (function () {
+      function shuffle(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const temp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = temp;
+        }
+        return copy;
+      }
+
+      const QUESTION_BANK = [
+        /* ==================== บทที่ 1: บวก ลบ คูณ หาร (ข้อ 1–30) ==================== */
+        { id: 1, topic: "arith", q: "7 + 5 = ?", c: ["11", "12", "13"], a: 1, e: "นำ 7 นับเพิ่มอีก 5 จะได้ 7 + 5 = <strong>12</strong>" },
+        { id: 2, topic: "arith", q: "9 - 4 = ?", c: ["4", "5", "6"], a: 1, e: "9 หักออก 4 จะเหลือ <strong>5</strong>" },
+        { id: 3, topic: "arith", q: "8 + 6 = ?", c: ["13", "14", "15"], a: 1, e: "8 + 2 = 10 แล้วบวกอีก 4 ได้ <strong>14</strong>" },
+        { id: 4, topic: "arith", q: "15 - 7 = ?", c: ["7", "8", "9"], a: 1, e: "15 ลบออก 7 เหลือ <strong>8</strong> (ตรวจคำตอบ: 8 + 7 = 15)" },
+        { id: 5, topic: "arith", q: "12 + 16 = ?", c: ["26", "28", "30"], a: 1, e: "หลักสิบ 10 + 10 = 20 และหลักหน่วย 2 + 6 = 8 รวมเป็น <strong>28</strong>" },
+        { id: 6, topic: "arith", q: "25 - 11 = ?", c: ["13", "14", "15"], a: 1, e: "25 - 10 = 15 แล้วลบออกอีก 1 เหลือ <strong>14</strong>" },
+        { id: 7, topic: "arith", q: "34 + 29 = ?", c: ["53", "63", "73"], a: 1, e: "34 + 30 = 64 แล้วลบออก 1 ได้ <strong>63</strong>" },
+        { id: 8, topic: "arith", q: "50 - 18 = ?", c: ["32", "38", "42"], a: 0, e: "50 - 20 = 30 แล้วบวกคืน 2 ได้ <strong>32</strong>" },
+        { id: 9, topic: "arith", q: "6 × 4 = ?", c: ["20", "24", "28"], a: 1, e: "ท่องสูตรคูณแม่ 6: 6 × 4 = <strong>24</strong>" },
+        { id: 10, topic: "arith", q: "7 × 8 = ?", c: ["54", "56", "58"], a: 1, e: "ท่องสูตรคูณแม่ 7: 7 × 8 = <strong>56</strong>" },
+        { id: 11, topic: "arith", q: "9 × 6 = ?", c: ["45", "54", "63"], a: 1, e: "ท่องสูตรคูณแม่ 9: 9 × 6 = <strong>54</strong>" },
+        { id: 12, topic: "arith", q: "12 × 5 = ?", c: ["55", "60", "65"], a: 1, e: "(10 × 5) + (2 × 5) = 50 + 10 = <strong>60</strong>" },
+        { id: 13, topic: "arith", q: "15 × 4 = ?", c: ["50", "60", "70"], a: 1, e: "(10 × 4) + (5 × 4) = 40 + 20 = <strong>60</strong>" },
+        { id: 14, topic: "arith", q: "24 ÷ 4 = ?", c: ["5", "6", "8"], a: 1, e: "เพราะ 4 × 6 = 24 ดังนั้น 24 ÷ 4 = <strong>6</strong>" },
+        { id: 15, topic: "arith", q: "45 ÷ 5 = ?", c: ["7", "8", "9"], a: 2, e: "เพราะ 5 × 9 = 45 ดังนั้น 45 ÷ 5 = <strong>9</strong>" },
+        { id: 16, topic: "arith", q: "63 ÷ 7 = ?", c: ["8", "9", "10"], a: 1, e: "เพราะ 7 × 9 = 63 ดังนั้น 63 ÷ 7 = <strong>9</strong>" },
+        { id: 17, topic: "arith", q: "72 ÷ 8 = ?", c: ["8", "9", "12"], a: 1, e: "เพราะ 8 × 9 = 72 ดังนั้น 72 ÷ 8 = <strong>9</strong>" },
+        { id: 18, topic: "arith", q: "84 ÷ 4 = ?", c: ["19", "21", "24"], a: 1, e: "หารทีละหลัก: 8 ÷ 4 = 2 และ 4 ÷ 4 = 1 ได้ <strong>21</strong>" },
+        { id: 19, topic: "arith", q: "96 ÷ 6 = ?", c: ["14", "16", "18"], a: 1, e: "(60 ÷ 6) + (36 ÷ 6) = 10 + 6 = <strong>16</strong>" },
+        { id: 20, topic: "arith", q: "18 × 3 = ?", c: ["48", "54", "58"], a: 1, e: "(10 × 3) + (8 × 3) = 30 + 24 = <strong>54</strong>" },
+        { id: 21, topic: "arith", q: "5 + 3 × 4 = ?", c: ["17", "23", "32"], a: 0, e: "ทำคูณก่อนบวก: 3 × 4 = 12 จากนั้นนำ 5 + 12 = <strong>17</strong>" },
+        { id: 22, topic: "arith", q: "(6 + 4) × 3 = ?", c: ["18", "24", "30"], a: 2, e: "ทำในวงเล็บก่อน: 6 + 4 = 10 จากนั้น 10 × 3 = <strong>30</strong>" },
+        { id: 23, topic: "arith", q: "20 - 12 ÷ 4 = ?", c: ["2", "17", "18"], a: 1, e: "ทำหารก่อนลบ: 12 ÷ 4 = 3 จากนั้น 20 - 3 = <strong>17</strong>" },
+        { id: 24, topic: "arith", q: "4 - 10 = ?", c: ["-6", "6", "-14"], a: 0, e: "ตัวตั้งน้อยกว่าตัวลบ ผลลัพธ์ติดลบ: -(10 - 4) = <strong>-6</strong>" },
+        { id: 25, topic: "arith", q: "-5 + 12 = ?", c: ["-7", "7", "17"], a: 1, e: "สลับที่ได้เป็น 12 - 5 = <strong>7</strong>" },
+        { id: 26, topic: "arith", q: "-4 + (-9) = ?", c: ["-13", "-5", "13"], a: 0, e: "จำนวนลบบวกจำนวนลบ นำค่ามารวมกันแล้วติดลบ: -(4 + 9) = <strong>-13</strong>" },
+        { id: 27, topic: "arith", q: "8 - (-5) = ?", c: ["3", "13", "-13"], a: 1, e: "ลบเจอลบกลายเป็นบวก: 8 + 5 = <strong>13</strong>" },
+        { id: 28, topic: "arith", q: "(-4) × 6 = ?", c: ["-24", "24", "-10"], a: 0, e: "ลบคูณบวกได้ค่าติดลบ: -(4 × 6) = <strong>-24</strong>" },
+        { id: 29, topic: "arith", q: "(-5) × (-7) = ?", c: ["-35", "35", "-12"], a: 1, e: "ลบคูณลบได้ค่าบวก: 5 × 7 = <strong>35</strong>" },
+        { id: 30, topic: "arith", q: "(-48) ÷ 6 = ?", c: ["-8", "8", "-6"], a: 0, e: "ลบหารบวกได้ค่าติดลบ: -(48 ÷ 6) = <strong>-8</strong>" },
+
+        /* ==================== บทที่ 2: สมการตัวแปรเดียว (ข้อ 31–38) ==================== */
+        { id: 31, topic: "linear1", q: "x + 6 = 14  ค่า x คือ?", c: ["6", "8", "20"], a: 1, e: "บวกด้วยจำนวนตรงข้ามของ 6 คือ -6 ทั้งสองข้างของสมการ: x + 6 + (-6) = 14 + (-6) จะได้ x = <strong>8</strong>" },
+        { id: 32, topic: "linear1", q: "x - 7 = 9  ค่า x คือ?", c: ["2", "14", "16"], a: 2, e: "บวกด้วยจำนวนตรงข้ามของ -7 คือ 7 ทั้งสองข้างของสมการ: x - 7 + 7 = 9 + 7 จะได้ x = <strong>16</strong>" },
+        { id: 33, topic: "linear1", q: "4x = 28  ค่า x คือ?", c: ["6", "7", "8"], a: 1, e: "หารด้วย 4 ทั้งสองข้างของสมการ: 4x ÷ 4 = 28 ÷ 4 จะได้ x = <strong>7</strong>" },
+        { id: 34, topic: "linear1", q: "x / 5 = 6  ค่า x คือ?", c: ["11", "30", "35"], a: 1, e: "คูณด้วย 5 ทั้งสองข้างของสมการ: (x / 5) × 5 = 6 × 5 จะได้ x = <strong>30</strong>" },
+        { id: 35, topic: "linear1", q: "2x + 5 = 13  ค่า x คือ?", c: ["4", "6", "9"], a: 0, e: "บวกด้วย -5 ทั้งสองข้างของสมการได้ 2x = 8 แล้วหารด้วย 2 ทั้งสองข้างของสมการได้ x = <strong>4</strong>" },
+        { id: 36, topic: "linear1", q: "3x - 4 = 11  ค่า x คือ?", c: ["3", "5", "7"], a: 1, e: "บวกด้วย 4 ทั้งสองข้างของสมการได้ 3x = 15 แล้วหารด้วย 3 ทั้งสองข้างของสมการได้ x = <strong>5</strong>" },
+        { id: 37, topic: "linear1", q: "2(x + 3) = 16  ค่า x คือ?", c: ["4", "5", "8"], a: 1, e: "หารด้วย 2 ทั้งสองข้างของสมการได้ x + 3 = 8 แล้วบวกด้วย -3 ทั้งสองข้างของสมการได้ x = <strong>5</strong>" },
+        { id: 38, topic: "linear1", q: "5x - 4 = 2x + 11  ค่า x คือ?", c: ["3", "5", "7"], a: 1, e: "บวกด้วย -2x และ 4 ทั้งสองข้างของสมการได้ 3x = 15 แล้วหารด้วย 3 ทั้งสองข้างของสมการได้ x = <strong>5</strong>" },
+
+        /* ==================== บทที่ 3: รากและกรณฑ์ / รูท (ข้อ 39–46) ==================== */
+        { id: 39, topic: "roots", q: "√16 มีค่าเท่าใด", c: ["2", "4", "8"], a: 1, e: "เพราะ 4 × 4 = 16 ดังนั้น √16 = <strong>4</strong>" },
+        { id: 40, topic: "roots", q: "√81 มีค่าเท่าใด", c: ["7", "8", "9"], a: 2, e: "เพราะ 9 × 9 = 81 ดังนั้น √81 = <strong>9</strong>" },
+        { id: 41, topic: "roots", q: "∛27 มีค่าเท่าใด", c: ["3", "4", "9"], a: 0, e: "เพราะ 3 × 3 × 3 = 27 ดังนั้น ∛27 = <strong>3</strong>" },
+        { id: 42, topic: "roots", q: "√25 + √9 มีค่าเท่าใด", c: ["7", "8", "17"], a: 1, e: "√25 = 5 และ √9 = 3 นำมาบวกกัน: 5 + 3 = <strong>8</strong>" },
+        { id: 43, topic: "roots", q: "2√3 + 5√3 เท่ากับข้อใด", c: ["7√3", "7√6", "10√3"], a: 0, e: "กรณฑ์ชนิดเดียวกัน นำเลขหน้ากรณฑ์มาบวกกัน: (2 + 5)√3 = <strong>7√3</strong>" },
+        { id: 44, topic: "roots", q: "√2 × √8 มีค่าเท่าใด", c: ["4", "8", "16"], a: 0, e: "รวมไว้ใต้รูทเดียวกัน: √(2 × 8) = √16 = <strong>4</strong>" },
+        { id: 45, topic: "roots", q: "√50 ÷ √2 มีค่าเท่าใด", c: ["5", "10", "25"], a: 0, e: "รวมไว้ใต้รูทเดียวกัน: √(50 ÷ 2) = √25 = <strong>5</strong>" },
+        { id: 46, topic: "roots", q: "√12 + √27 เท่ากับข้อใด", c: ["5√3", "6√3", "√39"], a: 0, e: "จัดรูปได้ √12 = 2√3 และ √27 = 3√3 รวมเป็น 2√3 + 3√3 = <strong>5√3</strong>" },
+
+        /* ==================== บทที่ 4: จำนวนจริง (ข้อ 47–53) ==================== */
+        { id: 47, topic: "real", q: "|-9| มีค่าเท่าใด", c: ["-9", "0", "9"], a: 2, e: "ค่าสัมบูรณ์ของจำนวนจริงเป็นบวกหรือศูนย์เสมอ: |-9| = <strong>9</strong>" },
+        { id: 48, topic: "real", q: "|5 - 12| มีค่าเท่าใด", c: ["-7", "7", "17"], a: 1, e: "5 - 12 = -7 จากนั้นถอดค่าสัมบูรณ์: |-7| = <strong>7</strong>" },
+        { id: 49, topic: "real", q: "ข้อใดเป็นจำนวนตรรกยะ", c: ["√2", "π", "√9"], a: 2, e: "<strong>√9 = 3</strong> เขียนเป็นเศษส่วน 3/1 ได้ จึงเป็นจำนวนตรรกยะ" },
+        { id: 50, topic: "real", q: "ข้อใดเป็นจำนวนอตรรกยะ", c: ["0.5", "22/7", "π"], a: 2, e: "<strong>π</strong> เป็นทศนิยมไม่รู้จบและไม่ซ้ำ จึงเป็นจำนวนอตรรกยะ" },
+        { id: 51, topic: "real", q: "ตัวผกผันการบวกของ -7 คือเลขใด", c: ["-7", "0", "7"], a: 2, e: "(-7) + <strong>7</strong> = 0 ดังนั้นตัวผกผันการบวกของ -7 คือ 7" },
+        { id: 52, topic: "real", q: "a(b + c) = ab + ac คือสมบัติข้อใด", c: ["สลับที่", "เปลี่ยนหมู่", "แจกแจง"], a: 2, e: "การคูณกระจายเข้าในวงเล็บคือ <strong>สมบัติการแจกแจง</strong>" },
+        { id: 53, topic: "real", q: "ทศนิยมซ้ำ 0.333... เขียนเป็นเศษส่วนได้ข้อใด", c: ["1/3", "3/10", "1/9"], a: 0, e: "ทศนิยมซ้ำ 1 ตำแหน่งหลังจุดเขียนได้ 3/9 ตัดทอนเป็น <strong>1/3</strong>" },
+
+        /* ==================== บทที่ 5: สมการสองตัวแปร (ข้อ 54–60) ==================== */
+        { id: 54, topic: "linear2", q: "ถ้า x + y = 10 และ x = 4 ค่า y คือ?", c: ["4", "6", "14"], a: 1, e: "แทน x = 4: 4 + y = 10 แล้วบวกด้วย -4 ทั้งสองข้างได้ y = <strong>6</strong>" },
+        { id: 55, topic: "linear2", q: "ถ้า y = 2x + 1 และ x = 3 ค่า y คือ?", c: ["5", "7", "8"], a: 1, e: "แทน x = 3 ลงในสมการ: y = 2(3) + 1 = 6 + 1 = <strong>7</strong>" },
+        { id: 56, topic: "linear2", q: "ถ้า 2x + y = 11 และ x = 4 ค่า y คือ?", c: ["2", "3", "5"], a: 1, e: "แทน x = 4: 2(4) + y = 11 จะได้ 8 + y = 11 ดังนั้น y = <strong>3</strong>" },
+        { id: 57, topic: "linear2", q: "คู่อันดับใดเป็นคำตอบของ x + y = 9", c: ["(4, 5)", "(3, 5)", "(5, 5)"], a: 0, e: "ตรวจ 4 + 5 = 9 เป็นจริง ดังนั้น <strong>(4, 5)</strong> ถูกต้อง" },
+        { id: 58, topic: "linear2", q: "x + y = 10 และ x - y = 2 ค่า x คือ?", c: ["4", "6", "8"], a: 1, e: "นำทั้งสองสมการบวกกันได้ 2x = 12 แล้วหารด้วย 2 ทั้งสองข้างได้ x = <strong>6</strong>" },
+        { id: 59, topic: "linear2", q: "x + y = 10 และ x - y = 2 ค่า y คือ?", c: ["3", "4", "6"], a: 1, e: "นำสมการแรกลบสมการที่สองได้ 2y = 8 แล้วหารด้วย 2 ทั้งสองข้างได้ y = <strong>4</strong>" },
+        { id: 60, topic: "linear2", q: "x + y = 7 และ 2x + y = 10 คู่อันดับ (x, y) คือ?", c: ["(2, 5)", "(3, 4)", "(4, 3)"], a: 1, e: "นำสมการที่สองลบสมการแรกได้ x = 3 แทนในสมการแรกได้ y = 4 คือ <strong>(3, 4)</strong>" }
+      ];
+
+      function buildQueue(selectedTopic) {
+        const filtered = selectedTopic === "all"
+          ? QUESTION_BANK
+          : QUESTION_BANK.filter(function (item) { return item.topic === selectedTopic; });
+
+        return filtered.map(function (item) {
+          const correctText = item.c[item.a];
+          return {
+            id: item.id,
+            topic: item.topic,
+            topicLabel: CONFIG.TOPICS[item.topic].name,
+            question: item.q,
+            answer: correctText,
+            choices: shuffle(item.c),
+            explain: item.e
+          };
+        });
+      }
+
+      function getSpeedTier(elapsedSec) {
+        for (let i = 0; i < CONFIG.SPEED_TIERS.length; i++) {
+          if (elapsedSec <= CONFIG.SPEED_TIERS[i].maxSec) {
+            return CONFIG.SPEED_TIERS[i];
+          }
+        }
+        return CONFIG.SPEED_TIERS[CONFIG.SPEED_TIERS.length - 1];
+      }
+
+      return {
+        buildQueue: buildQueue,
+        getSpeedTier: getSpeedTier,
+        totalCount: QUESTION_BANK.length
+      };
+    })();
+
+    /* =========================================================================
+       MODULE 5: HIGH-CONTRAST BRIGHT CANVAS TEXTURE FACTORY
+       ========================================================================= */
+    const TextureFactory = (function () {
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function createGateTexture(text, laneLabel) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext("2d");
+
+        ctx.clearRect(0, 0, 512, 512);
+
+        roundRect(ctx, 18, 18, 476, 476, 48);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+        ctx.fill();
+
+        ctx.lineWidth = 16;
+        ctx.strokeStyle = "#FF5A1F";
+        ctx.stroke();
+
+        roundRect(ctx, 36, 36, 440, 74, 24);
+        ctx.fillStyle = "#FFF1E8";
+        ctx.fill();
+
+        ctx.fillStyle = "#FF5A1F";
+        ctx.font = "800 32px Nunito, Kanit, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(laneLabel, 256, 74);
+
+        const str = String(text);
+        let fontSize = 126;
+        if (str.length >= 4) fontSize = 100;
+        if (str.length >= 7) fontSize = 74;
+        if (str.length >= 10) fontSize = 56;
+
+        ctx.fillStyle = "#1F2024";
+        ctx.font = "700 " + fontSize + "px Kanit, Nunito, sans-serif";
+        ctx.fillText(str, 256, 272);
+
+        roundRect(ctx, 126, 404, 260, 54, 27);
+        ctx.fillStyle = "#FF5A1F";
+        ctx.fill();
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "600 26px Kanit, sans-serif";
+        ctx.fillText("เข้าเลนนี้เลย!", 256, 432);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = 4;
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function createStripeTexture(stripeColor) {
+        const color = stripeColor || "#FF5A1F";
+        const canvas = document.createElement("canvas");
+        canvas.width = 256;
+        canvas.height = 64;
+        const ctx = canvas.getContext("2d");
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, 256, 64);
+
+        ctx.fillStyle = color;
+        for (let i = -64; i < 320; i += 48) {
+          ctx.beginPath();
+          ctx.moveTo(i, 64);
+          ctx.lineTo(i + 22, 64);
+          ctx.lineTo(i + 50, 0);
+          ctx.lineTo(i + 28, 0);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      return {
+        createGateTexture: createGateTexture,
+        createStripeTexture: createStripeTexture
+      };
+    })();
+
+    /* =========================================================================
+       MODULE 6: CUTE CHIBI 3D CHARACTER BUILDER (RUNNER + PATROL PUPPY)
+       ========================================================================= */
+    const CharacterBuilder = (function () {
+      function createCuteRunner() {
+        const group = new THREE.Group();
+        const body = new THREE.Group();
+        group.add(body);
+
+        const matSkin = new THREE.MeshStandardMaterial({ color: 0xFFE5D4, roughness: 0.5 });
+        const matWhite = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.35 });
+        const matOrange = new THREE.MeshStandardMaterial({ color: CONFIG.COLORS.orange, roughness: 0.35 });
+        const matCharcoal = new THREE.MeshStandardMaterial({ color: CONFIG.COLORS.charcoal, roughness: 0.4 });
+        const matEye = new THREE.MeshStandardMaterial({ color: 0x1A1B20, roughness: 0.1, metalness: 0.2 });
+        const matBlush = new THREE.MeshBasicMaterial({ color: CONFIG.COLORS.blush });
+        const matSparkle = new THREE.MeshBasicMaterial({ color: 0xFFFFFF });
+
+        // Cute Chibi Hoodie Torso
+        const hoodie = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.72, 16), matWhite);
+        hoodie.position.y = 1.05;
+        hoodie.castShadow = true;
+        body.add(hoodie);
+
+        const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.425, 0.43, 0.16, 16), matOrange);
+        hem.position.y = 0.76;
+        body.add(hem);
+
+        const hoodBack = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), matOrange);
+        hoodBack.position.set(0, 1.32, 0.24);
+        hoodBack.scale.set(1.15, 0.85, 0.75);
+        body.add(hoodBack);
+
+        // Chibi Head
+        const headGroup = new THREE.Group();
+        headGroup.position.y = 1.78;
+        body.add(headGroup);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 20, 20), matSkin);
+        head.castShadow = true;
+        headGroup.add(head);
+
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x26242A, roughness: 0.55 });
+        const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.475, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+        hairTop.position.y = 0.03;
+        headGroup.add(hairTop);
+
+        const hairBack = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 14), hairMat);
+        hairBack.position.set(0, 0.02, 0.12);
+        headGroup.add(hairBack);
+
+        // Glossy Eyes & Blush Cheeks
+        const eyeGeo = new THREE.SphereGeometry(0.068, 12, 12);
+        const eyeL = new THREE.Mesh(eyeGeo, matEye);
+        eyeL.position.set(-0.16, -0.02, -0.41);
+        const eyeR = eyeL.clone();
+        eyeR.position.x = 0.16;
+
+        const spkGeo = new THREE.SphereGeometry(0.024, 8, 8);
+        const spkL = new THREE.Mesh(spkGeo, matSparkle);
+        spkL.position.set(-0.14, 0.01, -0.465);
+        const spkR = spkL.clone();
+        spkR.position.x = 0.18;
+
+        const blushGeo = new THREE.SphereGeometry(0.065, 10, 10);
+        const blushL = new THREE.Mesh(blushGeo, matBlush);
+        blushL.scale.set(1.3, 0.72, 0.35);
+        blushL.position.set(-0.26, -0.1, -0.37);
+        const blushR = blushL.clone();
+        blushR.position.x = 0.26;
+
+        headGroup.add(eyeL, eyeR, spkL, spkR, blushL, blushR);
+
+        // Customizable 3D Headwear
+        const headwear = {};
+
+        // 1. Cat Ears
+        const catGroup = new THREE.Group();
+        const earOuterGeo = new THREE.ConeGeometry(0.16, 0.32, 12);
+        const earInnerGeo = new THREE.ConeGeometry(0.09, 0.21, 10);
+        const catEarL = new THREE.Mesh(earOuterGeo, matWhite);
+        catEarL.position.set(-0.26, 0.44, 0);
+        catEarL.rotation.z = 0.28;
+        const catInL = new THREE.Mesh(earInnerGeo, matOrange);
+        catInL.position.set(-0.25, 0.43, -0.04);
+        catInL.rotation.z = 0.28;
+
+        const catEarR = new THREE.Mesh(earOuterGeo, matWhite);
+        catEarR.position.set(0.26, 0.44, 0);
+        catEarR.rotation.z = -0.28;
+        const catInR = new THREE.Mesh(earInnerGeo, matOrange);
+        catInR.position.set(0.25, 0.43, -0.04);
+        catInR.rotation.z = -0.28;
+
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.04, 8, 24, Math.PI), matOrange);
+        band.position.y = 0.04;
+        catGroup.add(catEarL, catInL, catEarR, catInR, band);
+        headGroup.add(catGroup);
+        headwear.cat = catGroup;
+
+        // 2. Bunny Ears
+        const bunnyGroup = new THREE.Group();
+        const bEarGeo = new THREE.CylinderGeometry(0.08, 0.11, 0.58, 12);
+        const bEarL = new THREE.Mesh(bEarGeo, matWhite);
+        bEarL.position.set(-0.18, 0.62, 0.02);
+        bEarL.rotation.z = 0.16;
+        const bTipL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), matOrange);
+        bTipL.position.set(-0.22, 0.9, 0.02);
+
+        const bEarR = new THREE.Mesh(bEarGeo, matWhite);
+        bEarR.position.set(0.18, 0.62, 0.02);
+        bEarR.rotation.z = -0.16;
+        const bTipR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), matOrange);
+        bTipR.position.set(0.22, 0.9, 0.02);
+
+        const bBand = band.clone();
+        bunnyGroup.add(bEarL, bTipL, bEarR, bTipR, bBand);
+        bunnyGroup.visible = false;
+        headGroup.add(bunnyGroup);
+        headwear.bunny = bunnyGroup;
+
+        // 3. Orange Cap
+        const capGroup = new THREE.Group();
+        const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.49, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), matOrange);
+        capDome.position.y = 0.06;
+        const capBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.06, 16), matWhite);
+        capBrim.position.set(0, 0.1, -0.36);
+        capBrim.scale.set(1.0, 1.0, 0.72);
+        capBrim.rotation.x = 0.12;
+        const capBtn = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), matWhite);
+        capBtn.position.set(0, 0.55, 0);
+        capGroup.add(capDome, capBrim, capBtn);
+        capGroup.visible = false;
+        headGroup.add(capGroup);
+        headwear.cap = capGroup;
+
+        // Arms
+        const leftArm = new THREE.Group();
+        leftArm.position.set(-0.42, 1.3, 0);
+        const laSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.46, 10), matOrange);
+        laSleeve.position.y = -0.18;
+        const laHand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 10), matSkin);
+        laHand.position.y = -0.44;
+        leftArm.add(laSleeve, laHand);
+        body.add(leftArm);
+
+        const rightArm = new THREE.Group();
+        rightArm.position.set(0.42, 1.3, 0);
+        const raSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.46, 10), matOrange);
+        raSleeve.position.y = -0.18;
+        const raHand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 10), matSkin);
+        raHand.position.y = -0.44;
+        rightArm.add(raSleeve, raHand);
+        body.add(rightArm);
+
+        // Legs
+        const leftLeg = new THREE.Group();
+        leftLeg.position.set(-0.17, 0.7, 0);
+        const llPant = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.48, 10), matCharcoal);
+        llPant.position.y = -0.22;
+        const llShoe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.34), matOrange);
+        llShoe.position.set(0, -0.5, -0.05);
+        leftLeg.add(llPant, llShoe);
+        body.add(leftLeg);
+
+        const rightLeg = new THREE.Group();
+        rightLeg.position.set(0.17, 0.7, 0);
+        const rlPant = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.48, 10), matCharcoal);
+        rlPant.position.y = -0.22;
+        const rlShoe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.34), matOrange);
+        rlShoe.position.set(0, -0.5, -0.05);
+        rightLeg.add(rlPant, rlShoe);
+        body.add(rightLeg);
+
+        return {
+          group: group,
+          body: body,
+          headGroup: headGroup,
+          headwear: headwear,
+          leftArm: leftArm,
+          rightArm: rightArm,
+          leftLeg: leftLeg,
+          rightLeg: rightLeg,
+          setHeadwear: function (type) {
+            Object.keys(headwear).forEach(function (k) {
+              headwear[k].visible = (k === type);
+            });
+          }
+        };
+      }
+
+      function createCutePatrolBuddy() {
+        const group = new THREE.Group();
+        const body = new THREE.Group();
+        group.add(body);
+
+        const matFur = new THREE.MeshStandardMaterial({ color: 0xFFFDFB, roughness: 0.45 });
+        const matPatch = new THREE.MeshStandardMaterial({ color: 0xFF9466, roughness: 0.45 });
+        const matUniform = new THREE.MeshStandardMaterial({ color: CONFIG.COLORS.charcoal, roughness: 0.4 });
+        const matOrange = new THREE.MeshStandardMaterial({ color: CONFIG.COLORS.orange, roughness: 0.3 });
+        const matBadge = new THREE.MeshStandardMaterial({
+          color: 0xFFFFFF,
+          emissive: CONFIG.COLORS.orange,
+          emissiveIntensity: 0.9
+        });
+        const matEye = new THREE.MeshStandardMaterial({ color: 0x1A1B20, roughness: 0.1 });
+
+        const torso = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 16), matUniform);
+        torso.scale.set(1.05, 0.95, 1.0);
+        torso.position.y = 0.85;
+        torso.castShadow = true;
+        body.add(torso);
+
+        const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 0.12, 16), matOrange);
+        sash.position.y = 0.72;
+        body.add(sash);
+
+        const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), matBadge);
+        badge.position.set(0.16, 0.96, -0.42);
+        body.add(badge);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 18), matFur);
+        head.position.y = 1.52;
+        head.castShadow = true;
+        body.add(head);
+
+        const snout = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 12), matFur);
+        snout.position.set(0, 1.44, -0.37);
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), matEye);
+        nose.position.set(0, 1.48, -0.5);
+        body.add(snout, nose);
+
+        const earGeo = new THREE.BoxGeometry(0.16, 0.36, 0.14);
+        const earL = new THREE.Mesh(earGeo, matPatch);
+        earL.position.set(-0.4, 1.52, -0.02);
+        earL.rotation.z = 0.25;
+        const earR = earL.clone();
+        earR.position.x = 0.4;
+        earR.rotation.z = -0.25;
+        body.add(earL, earR);
+
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.16, 14), matUniform);
+        cap.position.set(0, 1.94, 0);
+        const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.08, 14), matOrange);
+        capTop.position.set(0, 2.02, 0);
+        const capStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), matBadge);
+        capStar.position.set(0, 1.98, -0.28);
+        body.add(cap, capTop, capStar);
+
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), matPatch);
+        tail.position.set(0, 0.82, 0.46);
+        body.add(tail);
+
+        const legGeo = new THREE.CylinderGeometry(0.12, 0.11, 0.42, 10);
+        const leftLeg = new THREE.Mesh(legGeo, matFur);
+        leftLeg.position.set(-0.2, 0.32, 0);
+        const rightLeg = new THREE.Mesh(legGeo, matFur);
+        rightLeg.position.set(0.2, 0.32, 0);
+        body.add(leftLeg, rightLeg);
+
+        const armGeo = new THREE.CylinderGeometry(0.1, 0.09, 0.36, 10);
+        const leftArm = new THREE.Mesh(armGeo, matUniform);
+        leftArm.position.set(-0.48, 0.94, 0);
+        leftArm.rotation.z = 0.35;
+        const rightArm = new THREE.Mesh(armGeo, matUniform);
+        rightArm.position.set(0.48, 0.94, 0);
+        rightArm.rotation.z = -0.35;
+        body.add(leftArm, rightArm);
+
+        return {
+          group: group,
+          body: body,
+          leftLeg: leftLeg,
+          rightLeg: rightLeg,
+          leftArm: leftArm,
+          rightArm: rightArm,
+          tail: tail,
+          badge: badge,
+          capStar: capStar
+        };
+      }
+
+      return {
+        createCuteRunner: createCuteRunner,
+        createCutePatrolBuddy: createCutePatrolBuddy
+      };
+    })();
+
+    /* =========================================================================
+       MODULE 7: CUTE PARTICLE SYSTEM (STARS, CONFETTI & CARTOON DUST PUFFS)
+       ========================================================================= */
+    class ParticleSystem {
+      constructor(scene) {
+        this.scene = scene;
+        this.particles = [];
+        this.starGeo = new THREE.OctahedronGeometry(0.16, 0);
+        this.puffGeo = new THREE.SphereGeometry(0.18, 8, 8);
+      }
+
+      burstCelebration(x, y, z, count) {
+        if (!this.scene) return;
+        const total = count || 24;
+        const palette = [
+          CONFIG.COLORS.orange,
+          CONFIG.COLORS.gold,
+          CONFIG.COLORS.emerald,
+          CONFIG.COLORS.rose,
+          0xFFFFFF
+        ];
+        for (let i = 0; i < total; i++) {
+          const color = palette[i % palette.length];
+          const mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 1 });
+          const mesh = new THREE.Mesh(this.starGeo, mat);
+          mesh.position.set(x, y, z);
+          const angle = Math.random() * Math.PI * 2;
+          const spd = 3.5 + Math.random() * 6.5;
+          this.scene.add(mesh);
+          this.particles.push({
+            mesh: mesh,
+            vx: Math.cos(angle) * spd,
+            vy: 4 + Math.random() * 6,
+            vz: Math.sin(angle) * spd,
+            gravity: 16,
+            life: 0.6 + Math.random() * 0.4,
+            maxLife: 1.0,
+            isPuff: false
+          });
+        }
+      }
+
+      spawnDustPuff(x, y, z) {
+        if (!this.scene) return;
+        const mat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.72 });
+        const mesh = new THREE.Mesh(this.puffGeo, mat);
+        mesh.position.set(x + (Math.random() - 0.5) * 0.4, y + 0.18, z + 0.2);
+        mesh.scale.setScalar(0.55);
+        this.scene.add(mesh);
+        this.particles.push({
+          mesh: mesh,
+          vx: (Math.random() - 0.5) * 0.8,
+          vy: 0.9 + Math.random() * 0.6,
+          vz: 2.2,
+          gravity: 0,
+          life: 0.42,
+          maxLife: 0.42,
+          isPuff: true
+        });
+      }
+
+      burstCoins(x, y, z) {
+        if (!this.scene) return;
+        for (let i = 0; i < 8; i++) {
+          const mat = new THREE.MeshBasicMaterial({ color: CONFIG.COLORS.gold, transparent: true, opacity: 1 });
+          const mesh = new THREE.Mesh(this.starGeo, mat);
+          mesh.position.set(x, y, z);
+          const angle = (i / 8) * Math.PI * 2;
+          this.scene.add(mesh);
+          this.particles.push({
+            mesh: mesh,
+            vx: Math.cos(angle) * 3.2,
+            vy: 2.6 + Math.random() * 2,
+            vz: Math.sin(angle) * 3.2,
+            gravity: 12,
+            life: 0.4,
+            maxLife: 0.4,
+            isPuff: false
+          });
+        }
+      }
+
+      update(dt) {
+        if (!this.scene) return;
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            this.scene.remove(p.mesh);
+            p.mesh.material.dispose();
+            this.particles.splice(i, 1);
+            continue;
+          }
+          p.vy -= p.gravity * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+
+          const ratio = Math.max(0, p.life / p.maxLife);
+          if (p.isPuff) {
+            p.mesh.material.opacity = ratio * 0.65;
+            p.mesh.scale.setScalar(0.6 + (1 - ratio) * 1.1);
+          } else {
+            p.mesh.rotation.x += 7 * dt;
+            p.mesh.rotation.y += 9 * dt;
+            p.mesh.material.opacity = ratio;
+            p.mesh.scale.setScalar(ratio);
+          }
+        }
+      }
+
+      clear() {
+        if (!this.scene) return;
+        for (let i = 0; i < this.particles.length; i++) {
+          this.scene.remove(this.particles[i].mesh);
+          this.particles[i].mesh.material.dispose();
+        }
+        this.particles = [];
+      }
+    }
+
+    /* =========================================================================
+       MODULE 8: MAIN 3D CUTE MATH RUNNER ENGINE
+       ========================================================================= */
+    class CutePrimeRunnerGame {
+      constructor() {
+        this.data = StorageManager.load();
+        SoundEngine.setMuted(this.data.settings.muted);
+
+        this.state = "MENU";
+        this.webglReady = false;
+        this.lastFrameTime = performance.now();
+
+        // Gameplay Stats
+        this.maxHearts = 7;
+        this.hearts = 7;
+        this.score = 0;
+        this.stars = 0;
+        this.combo = 1;
+        this.maxCombo = 1;
+        this.streak = 0;
+        this.speed = 22;
+        this.runAnswered = 0;
+        this.runCorrect = 0;
+        this.mistakes = [];
+
+        // 60-Question Structured Queue & Speed Bonus Tracking
+        this.questionQueue = [];
+        this.currentQuestionIndex = 0;
+        this.responseTimes = [];
+        this.speedTierCounts = { lightning: 0, fast: 0, good: 0, normal: 0 };
+
+        // Player Physics & Turbo Dash
+        this.targetLane = 1;
+        this.playerX = CONFIG.LANES[1];
+        this.playerY = 0;
+        this.playerVy = 0;
+        this.isGrounded = true;
+        this.slideTimer = 0;
+        this.runCycle = 0;
+        this.jumpSquash = 0;
+        this.isDashing = false;
+        this.dashTimer = 0;
+        this.dashStartZ = 0;
+        this.lockedResponseTime = null;
+
+        // Patrol Buddy State
+        this.patrolZ = 6.8;
+        this.dustTimer = 0;
+
+        // Focus Slow-Mo State
+        this.focusCharge = 100;
+        this.focusActive = false;
+        this.timeScale = 1.0;
+
+        // World Entities
+        this.obstacles = [];
+        this.starCoins = [];
+        this.mathWaves = [];
+        this.activeMathWave = null;
+        this.obstacleTimer = 1.8;
+        this.gateRestTimer = 0.8;
+
+        // Camera Juice & Gentle Mouse Drag
+        this.cameraShake = 0;
+        this.mouseDrag = false;
+        this.camOffsetX = 0;
+        this.camOffsetY = 0;
+        this.lastPointerX = 0;
+        this.lastPointerY = 0;
+        this.toastTimer = null;
+
+        this.cacheDOM();
+        this.initThreeScene();
+        if (this.webglReady) {
+          this.stripeOrangeTex = TextureFactory.createStripeTexture("#FF5A1F");
+          this.stripeCharcoalTex = TextureFactory.createStripeTexture("#1F2024");
+          this.buildBrightWorld();
+          this.initCharacters();
+          this.particles = new ParticleSystem(this.scene);
+        } else {
+          this.particles = {
+            burstCelebration: function () {},
+            spawnDustPuff: function () {},
+            burstCoins: function () {},
+            update: function () {},
+            clear: function () {}
+          };
+        }
+
+        this.bindUIEvents();
+        this.bindInputEvents();
+        this.syncMenuUI();
+      }
+
+      cacheDOM() {
+        this.dom = {
+          container: document.getElementById("canvas-container"),
+          webglFallback: document.getElementById("webgl-fallback"),
+          hudLayer: document.getElementById("hud-layer"),
+          hudHearts: document.getElementById("hud-hearts"),
+          hudHeartBadge: document.getElementById("hud-heart-badge"),
+          hudScore: document.getElementById("hud-score"),
+          hudCombo: document.getElementById("hud-combo"),
+          hudStars: document.getElementById("hud-stars"),
+          hudPatrolText: document.getElementById("hud-patrol-text"),
+          hudPatrolBar: document.getElementById("hud-patrol-bar"),
+          hudFocusPct: document.getElementById("hud-focus-pct"),
+          hudFocusBar: document.getElementById("hud-focus-bar"),
+          btnFocus: document.getElementById("btn-focus-skill"),
+          btnMute: document.getElementById("btn-mute"),
+          iconSoundOn: document.getElementById("icon-sound-on"),
+          iconSoundOff: document.getElementById("icon-sound-off"),
+          btnPause: document.getElementById("btn-pause"),
+
+          mathHudWrapper: document.getElementById("math-hud-wrapper"),
+          mathProgressBadge: document.getElementById("math-progress-badge"),
+          mathTopicLabel: document.getElementById("math-topic-label"),
+          mathSpeedTier: document.getElementById("math-speed-tier"),
+          mathQuestionDisplay: document.getElementById("math-question-display"),
+          mathChoicesGrid: document.getElementById("math-choices-grid"),
+          mathProgressFill: document.getElementById("math-progress-fill"),
+          mathCountdownSec: document.getElementById("math-countdown-sec"),
+          btnTurboDash: document.getElementById("btn-turbo-dash"),
+          choiceValEls: [
+            document.getElementById("choice-val-0"),
+            document.getElementById("choice-val-1"),
+            document.getElementById("choice-val-2")
+          ],
+
+          focusVignette: document.getElementById("focus-vignette"),
+          screenFlash: document.getElementById("screen-flash"),
+          dangerBorder: document.getElementById("danger-border"),
+          learningToast: document.getElementById("learning-toast"),
+          countdownOverlay: document.getElementById("countdown-overlay"),
+          countdownNumber: document.getElementById("countdown-number"),
+          mobileControls: document.getElementById("mobile-controls"),
+
+          menuOverlay: document.getElementById("menu-overlay"),
+          menuHighScore: document.getElementById("menu-high-score"),
+          menuAccuracy: document.getElementById("menu-accuracy"),
+          toggleMobileBtns: document.getElementById("toggle-mobile-btns"),
+
+          formulaOverlay: document.getElementById("formula-overlay"),
+          pauseOverlay: document.getElementById("pause-overlay"),
+          gameoverOverlay: document.getElementById("gameover-overlay"),
+          gameoverReason: document.getElementById("gameover-reason"),
+          goHighScore: document.getElementById("go-high-score"),
+          goEncourageTitle: document.getElementById("go-encourage-title"),
+          goEncourageSub: document.getElementById("go-encourage-sub"),
+          goStarsContainer: document.getElementById("go-stars-container"),
+          goScore: document.getElementById("go-score"),
+          goSolved: document.getElementById("go-solved"),
+          goAccuracy: document.getElementById("go-accuracy"),
+          goAvgTime: document.getElementById("go-avg-time"),
+          goTierLightning: document.getElementById("go-tier-lightning"),
+          goTierFast: document.getElementById("go-tier-fast"),
+          goTierGood: document.getElementById("go-tier-good"),
+          goTierNormal: document.getElementById("go-tier-normal"),
+          mistakeCountBadge: document.getElementById("mistake-count-badge"),
+          mistakeListContainer: document.getElementById("mistake-list-container"),
+
+          statsOverlay: document.getElementById("stats-overlay"),
+          stHighScore: document.getElementById("st-high-score"),
+          stTotalCorrect: document.getElementById("st-total-correct"),
+          stTotalStars: document.getElementById("st-total-stars"),
+          masteryListContainer: document.getElementById("mastery-list-container")
+        };
+      }
+
+      initThreeScene() {
+        if (typeof THREE === "undefined") {
+          this.dom.webglFallback.classList.add("active");
+          this.webglReady = false;
+          return;
+        }
+        try {
+          const w = this.dom.container.clientWidth || window.innerWidth;
+          const h = this.dom.container.clientHeight || window.innerHeight;
+
+          this.scene = new THREE.Scene();
+          this.scene.background = new THREE.Color(CONFIG.COLORS.sky);
+          this.scene.fog = new THREE.FogExp2(CONFIG.COLORS.fog, 0.0085);
+
+          this.camera = new THREE.PerspectiveCamera(60, w / h, 0.1, 220);
+          this.camera.position.set(0, 4.9, 8.8);
+          this.camera.lookAt(0, 1.6, -14);
+
+          this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+          this.renderer.setSize(w, h);
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          this.renderer.shadowMap.enabled = true;
+          this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          this.dom.container.appendChild(this.renderer.domElement);
+
+          const hemiLight = new THREE.HemisphereLight(0xFFFFFF, 0xFFE4D6, 0.95);
+          this.scene.add(hemiLight);
+
+          const sunLight = new THREE.DirectionalLight(0xFFFDF9, 0.85);
+          sunLight.position.set(12, 22, 14);
+          sunLight.castShadow = true;
+          sunLight.shadow.mapSize.width = 1024;
+          sunLight.shadow.mapSize.height = 1024;
+          sunLight.shadow.camera.near = 2;
+          sunLight.shadow.camera.far = 70;
+          sunLight.shadow.camera.left = -14;
+          sunLight.shadow.camera.right = 14;
+          sunLight.shadow.camera.top = 18;
+          sunLight.shadow.camera.bottom = -18;
+          this.scene.add(sunLight);
+
+          const self = this;
+          window.addEventListener("resize", function () { self.onResize(); });
+          this.webglReady = true;
+        } catch (err) {
+          this.dom.webglFallback.classList.add("active");
+          this.webglReady = false;
+        }
+      }
+
+      onResize() {
+        if (!this.webglReady) return;
+        const w = this.dom.container.clientWidth || window.innerWidth;
+        const h = this.dom.container.clientHeight || window.innerHeight;
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(w, h);
+      }
+
+      buildBrightWorld() {
+        const ground = new THREE.Mesh(
+          new THREE.PlaneGeometry(260, 320),
+          new THREE.MeshStandardMaterial({ color: 0xFFEFE6, roughness: 0.9 })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.set(0, -0.05, -110);
+        ground.receiveShadow = true;
+        this.scene.add(ground);
+
+        const trackFloor = new THREE.Mesh(
+          new THREE.PlaneGeometry(CONFIG.TRACK_WIDTH, 300),
+          new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.65 })
+        );
+        trackFloor.rotation.x = -Math.PI / 2;
+        trackFloor.position.set(0, 0.01, -110);
+        trackFloor.receiveShadow = true;
+        this.scene.add(trackFloor);
+
+        const curbGeo = new THREE.BoxGeometry(1.1, 0.36, 300);
+        const curbMat = new THREE.MeshStandardMaterial({ color: 0xFFF5EE, roughness: 0.6 });
+        const trimGeo = new THREE.BoxGeometry(0.18, 0.38, 300);
+        const orangeMat = new THREE.MeshStandardMaterial({ color: CONFIG.COLORS.orange, roughness: 0.4 });
+
+        const leftCurb = new THREE.Mesh(curbGeo, curbMat);
+        leftCurb.position.set(-(CONFIG.TRACK_WIDTH / 2 + 0.55), 0.18, -110);
+        const rightCurb = leftCurb.clone();
+        rightCurb.position.x = CONFIG.TRACK_WIDTH / 2 + 0.55;
+
+        const leftTrim = new THREE.Mesh(trimGeo, orangeMat);
+        leftTrim.position.set(-CONFIG.TRACK_WIDTH / 2 - 0.05, 0.19, -110);
+        const rightTrim = leftTrim.clone();
+        rightTrim.position.x = CONFIG.TRACK_WIDTH / 2 + 0.05;
+        this.scene.add(leftCurb, rightCurb, leftTrim, rightTrim);
+
+        // Scrolling Lane Dashes
+        this.laneDashes = [];
+        const dashGeo = new THREE.PlaneGeometry(0.14, 2.2);
+        const dashMat = new THREE.MeshBasicMaterial({ color: CONFIG.COLORS.orangeLight });
+        for (let i = 0; i < 40; i++) {
+          const z = 14 - i * 5.2;
+          const d1 = new THREE.Mesh(dashGeo, dashMat);
+          d1.rotation.x = -Math.PI / 2;
+          d1.position.set(-CONFIG.LANE_WIDTH / 2, 0.025, z);
+          const d2 = d1.clone();
+          d2.position.x = CONFIG.LANE_WIDTH / 2;
+          this.scene.add(d1, d2);
+          this.laneDashes.push(d1, d2);
+        }
+
+        // Cute Arches, Rounded Trees & Pastel Campus Buildings
+        this.sceneryProps = [];
+        const whiteMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.5 });
+        const peachMat = new THREE.MeshStandardMaterial({ color: 0xFFD6C2, roughness: 0.6 });
+        const charcoalMat = new THREE.MeshStandardMaterial({ color: CONFIG.COLORS.charcoal, roughness: 0.5 });
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8D6E63, roughness: 0.8 });
+        const foliageMat1 = new THREE.MeshStandardMaterial({ color: 0xFF7A45, roughness: 0.6 });
+        const foliageMat2 = new THREE.MeshStandardMaterial({ color: 0xFFA273, roughness: 0.6 });
+
+        for (let i = 0; i < 14; i++) {
+          const chunk = new THREE.Group();
+          const zPos = 10 - i * 16;
+
+          if (i % 2 === 0) {
+            const pillarGeo = new THREE.CylinderGeometry(0.24, 0.28, 6.2, 12);
+            const pL = new THREE.Mesh(pillarGeo, whiteMat);
+            pL.position.set(-5.6, 3.1, 0);
+            const pR = pL.clone();
+            pR.position.x = 5.6;
+
+            const topBeam = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.42, 0.48), whiteMat);
+            topBeam.position.set(0, 6.2, 0);
+            const accentBar = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.14, 0.52), orangeMat);
+            accentBar.position.set(0, 6.02, 0);
+            chunk.add(pL, pR, topBeam, accentBar);
+          }
+
+          [-7.6, 7.6].forEach(function (sideX, idx) {
+            const tree = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.4, 10), trunkMat);
+            trunk.position.y = 0.7;
+            const puff1 = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 14), idx === 0 ? foliageMat1 : foliageMat2);
+            puff1.position.y = 2.0;
+            puff1.castShadow = true;
+            const puff2 = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 12), whiteMat);
+            puff2.position.set(0.35, 2.55, 0.1);
+            tree.add(trunk, puff1, puff2);
+            tree.position.set(sideX + (Math.random() - 0.5) * 1.2, 0, (Math.random() - 0.5) * 4);
+            chunk.add(tree);
+          });
+
+          [-13.5, 13.5].forEach(function (bx) {
+            const bh = 4.5 + Math.random() * 5.5;
+            const bldg = new THREE.Group();
+            const box = new THREE.Mesh(new THREE.BoxGeometry(4.2, bh, 4.6), Math.random() > 0.4 ? whiteMat : peachMat);
+            box.position.y = bh / 2;
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.28, 4.8), orangeMat);
+            roof.position.y = bh + 0.14;
+            const win = new THREE.Mesh(new THREE.BoxGeometry(0.12, bh * 0.55, 2.6), charcoalMat);
+            win.position.set(bx < 0 ? 2.12 : -2.12, bh * 0.55, 0);
+            bldg.add(box, roof, win);
+            bldg.position.set(bx, 0, -4);
+            chunk.add(bldg);
+          });
+
+          chunk.position.z = zPos;
+          this.scene.add(chunk);
+          this.sceneryProps.push(chunk);
+        }
+
+        // Fluffy Clouds
+        this.clouds = [];
+        const cloudMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.95 });
+        for (let i = 0; i < 14; i++) {
+          const cloud = new THREE.Group();
+          const s1 = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 12), cloudMat);
+          const s2 = new THREE.Mesh(new THREE.SphereGeometry(1.05, 10, 10), cloudMat);
+          s2.position.set(1.2, -0.2, 0);
+          const s3 = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 10), cloudMat);
+          s3.position.set(-1.15, -0.25, 0.1);
+          cloud.add(s1, s2, s3);
+          cloud.position.set(
+            (Math.random() - 0.5) * 44,
+            11 + Math.random() * 7,
+            -Math.random() * 150
+          );
+          cloud.scale.setScalar(0.85 + Math.random() * 0.7);
+          this.scene.add(cloud);
+          this.clouds.push(cloud);
+        }
+      }
+
+      initCharacters() {
+        this.runner = CharacterBuilder.createCuteRunner();
+        this.runner.setHeadwear(this.data.settings.headwear || "cat");
+        this.runner.group.position.set(0, 0, CONFIG.PLAYER_Z);
+        this.scene.add(this.runner.group);
+
+        this.patrol = CharacterBuilder.createCutePatrolBuddy();
+        this.patrol.group.position.set(0, 0, this.patrolZ);
+        this.scene.add(this.patrol.group);
+      }
+
+      /* -----------------------------------------------------------------------
+         SPAWNING: OBSTACLES, GOLDEN STARS & 3D MATH GATES
+         ----------------------------------------------------------------------- */
+      spawnObstacleWave() {
+        if (!this.webglReady || this.isDashing) return;
+        if (this.activeMathWave && !this.activeMathWave.resolved) {
+          if (this.activeMathWave.remainingTime < 2.2 || this.activeMathWave.remainingTime > 8.8) {
+            return;
+          }
+        }
+
+        const spawnZ = -108;
+        const types = ["cone", "low", "high"];
+        const chosenLane = Math.floor(Math.random() * 3);
+        const type = types[Math.floor(Math.random() * types.length)];
+
+        this.createObstacle(chosenLane, spawnZ, type);
+
+        if (this.data.settings.difficulty === "hard" && Math.random() < 0.35) {
+          const otherLanes = [0, 1, 2].filter(function (l) { return l !== chosenLane; });
+          const secondLane = otherLanes[Math.floor(Math.random() * otherLanes.length)];
+          this.createObstacle(secondLane, spawnZ, "cone");
+        }
+
+        const safeLanes = [0, 1, 2].filter(function (l) { return l !== chosenLane; });
+        const starLane = safeLanes.length > 0 ? safeLanes[0] : 1;
+        this.spawnStarLine(starLane, spawnZ - 7, 4);
+      }
+
+      createObstacle(lane, z, type) {
+        const group = new THREE.Group();
+        const x = CONFIG.LANES[lane];
+        const halfW = 0.85;
+        let minY = 0;
+        let maxY = 1.1;
+        let halfD = 0.5;
+
+        if (type === "cone") {
+          maxY = 1.18;
+          halfD = 0.55;
+          const coneMat = new THREE.MeshStandardMaterial({ map: this.stripeOrangeTex, roughness: 0.4 });
+          const baseMat = new THREE.MeshStandardMaterial({ color: CONFIG.COLORS.charcoal, roughness: 0.5 });
+
+          [-0.55, 0.55].forEach(function (cx) {
+            const base = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.14, 0.75), baseMat);
+            base.position.set(cx, 0.07, 0);
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.05, 16), coneMat);
+            cone.position.set(cx, 0.64, 0);
+            cone.castShadow = true;
+            group.add(base, cone);
+          });
+        } else if (type === "low") {
+          maxY = 1.02;
+          halfD = 0.45;
+          const barMat = new THREE.MeshStandardMaterial({ map: this.stripeOrangeTex, roughness: 0.35 });
+          const postMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.4 });
+          const capMat = new THREE.MeshStandardMaterial({ color: CONFIG.COLORS.orange, roughness: 0.35 });
+
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 2.15, 14), barMat);
+          bar.rotation.z = Math.PI / 2;
+          bar.position.y = 0.74;
+          bar.castShadow = true;
+
+          [-1.0, 1.0].forEach(function (px) {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.92, 10), postMat);
+            post.position.set(px, 0.46, 0);
+            const topBall = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 10), capMat);
+            topBall.position.set(px, 0.96, 0);
+            group.add(post, topBall);
+          });
+          group.add(bar);
+        } else {
+          minY = 1.18;
+          maxY = 2.95;
+          halfD = 0.45;
+          const beamMat = new THREE.MeshStandardMaterial({ map: this.stripeCharcoalTex, roughness: 0.35 });
+          const postMat = new THREE.MeshStandardMaterial({ color: CONFIG.COLORS.orange, roughness: 0.4 });
+          const whiteMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.4 });
+
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.92, 0.34), beamMat);
+          beam.position.y = 1.88;
+          beam.castShadow = true;
+
+          const topRibbon = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.16, 0.38), postMat);
+          topRibbon.position.y = 2.34;
+
+          [-1.12, 1.12].forEach(function (px) {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 2.4, 10), whiteMat);
+            post.position.set(px, 1.2, 0);
+            group.add(post);
+          });
+          group.add(beam, topRibbon);
+        }
+
+        group.position.set(x, 0, z);
+        this.scene.add(group);
+        this.obstacles.push({
+          group: group,
+          x: x,
+          z: z,
+          halfW: halfW,
+          halfD: halfD,
+          minY: minY,
+          maxY: maxY,
+          hit: false
+        });
+      }
+
+      spawnStarLine(lane, startZ, count) {
+        if (!this.webglReady) return;
+        const x = CONFIG.LANES[lane];
+        const starGeo = new THREE.OctahedronGeometry(0.32, 0);
+        const starMat = new THREE.MeshStandardMaterial({
+          color: CONFIG.COLORS.gold,
+          emissive: 0xF59E0B,
+          emissiveIntensity: 0.32,
+          roughness: 0.25,
+          metalness: 0.4
+        });
+
+        for (let i = 0; i < count; i++) {
+          const mesh = new THREE.Mesh(starGeo, starMat);
+          const z = startZ - i * 3.2;
+          mesh.position.set(x, 1.08, z);
+          this.scene.add(mesh);
+          this.starCoins.push({
+            mesh: mesh,
+            x: x,
+            z: z,
+            collected: false
+          });
+        }
+      }
+
+      spawnNextMathGateWave() {
+        if (this.currentQuestionIndex >= this.questionQueue.length) {
+          return;
+        }
+
+        const problem = this.questionQueue[this.currentQuestionIndex];
+        const qNumber = this.currentQuestionIndex + 1;
+        const qTotal = this.questionQueue.length;
+        this.currentQuestionIndex++;
+
+        const spawnZ = -(this.speed * CONFIG.QUESTION_PREVIEW_SECONDS);
+        const gateMeshes = [];
+        const textures = [];
+        let waveGroup = null;
+
+        if (this.webglReady) {
+          waveGroup = new THREE.Group();
+          waveGroup.position.set(0, 0, spawnZ);
+
+          const laneNames = ["ซ้าย (A / 1)", "กลาง (W / 2)", "ขวา (D / 3)"];
+          const whiteFrameMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.35 });
+          const orangeMat = new THREE.MeshStandardMaterial({
+            color: CONFIG.COLORS.orange,
+            emissive: CONFIG.COLORS.orange,
+            emissiveIntensity: 0.2,
+            roughness: 0.3
+          });
+
+          for (let i = 0; i < 3; i++) {
+            const x = CONFIG.LANES[i];
+            const choiceText = problem.choices[i];
+            const gateContainer = new THREE.Group();
+            gateContainer.position.set(x, 0, 0);
+
+            const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.65, 12), whiteFrameMat);
+            pL.position.set(-1.14, 1.82, 0);
+            const pR = pL.clone();
+            pR.position.x = 1.14;
+
+            const topArch = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.24, 0.26), orangeMat);
+            topArch.position.set(0, 3.68, 0);
+
+            const tex = TextureFactory.createGateTexture(choiceText, laneNames[i]);
+            textures.push(tex);
+            const panelMat = new THREE.MeshBasicMaterial({
+              map: tex,
+              transparent: true,
+              opacity: 0.98,
+              side: THREE.DoubleSide
+            });
+            const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.16, 2.38), panelMat);
+            panel.position.set(0, 1.94, 0);
+
+            gateContainer.add(pL, pR, topArch, panel);
+            waveGroup.add(gateContainer);
+            gateMeshes.push({
+              lane: i,
+              choiceText: choiceText,
+              isCorrect: choiceText === problem.answer,
+              panel: panel
+            });
+          }
+          this.scene.add(waveGroup);
+        } else {
+          for (let i = 0; i < 3; i++) {
+            const choiceText = problem.choices[i];
+            gateMeshes.push({
+              lane: i,
+              choiceText: choiceText,
+              isCorrect: choiceText === problem.answer,
+              panel: null
+            });
+          }
+        }
+
+        const waveObj = {
+          group: waveGroup,
+          z: spawnZ,
+          qNumber: qNumber,
+          qTotal: qTotal,
+          elapsed: 0,
+          remainingTime: CONFIG.QUESTION_PREVIEW_SECONDS,
+          problem: problem,
+          gates: gateMeshes,
+          textures: textures,
+          resolved: false
+        };
+
+        this.mathWaves.push(waveObj);
+        this.setActiveMathHUD(waveObj);
+      }
+
+      setActiveMathHUD(waveObj) {
+        this.activeMathWave = waveObj;
+        if (!waveObj) {
+          this.dom.mathHudWrapper.classList.remove("active");
+          return;
+        }
+        this.dom.mathProgressBadge.textContent = "ข้อ " + waveObj.qNumber + " / " + waveObj.qTotal;
+        this.dom.mathTopicLabel.textContent = waveObj.problem.topicLabel;
+        this.dom.mathQuestionDisplay.textContent = waveObj.problem.question;
+        for (let i = 0; i < 3; i++) {
+          this.dom.choiceValEls[i].textContent = waveObj.problem.choices[i];
+        }
+        this.dom.btnTurboDash.disabled = false;
+        this.syncChoiceLaneHighlight();
+        this.dom.mathHudWrapper.classList.add("active");
+      }
+
+      syncChoiceLaneHighlight() {
+        const cards = this.dom.mathChoicesGrid.querySelectorAll(".choice-preview-card");
+        for (let i = 0; i < cards.length; i++) {
+          cards[i].classList.toggle("active-lane", i === this.targetLane);
+        }
+      }
+
+      /* -----------------------------------------------------------------------
+         GAME LIFECYCLE
+         ----------------------------------------------------------------------- */
+      getDiff() {
+        return CONFIG.DIFFICULTIES[this.data.settings.difficulty] || CONFIG.DIFFICULTIES.normal;
+      }
+
+      startNewRun() {
+        SoundEngine.init();
+        SoundEngine.playClick();
+        this.hideAllOverlays();
+        this.clearWorldEntities();
+
+        const diff = this.getDiff();
+        this.maxHearts = diff.hearts;
+        this.hearts = diff.hearts;
+        this.score = 0;
+        this.stars = 0;
+        this.combo = 1;
+        this.maxCombo = 1;
+        this.streak = 0;
+        this.speed = diff.baseSpeed;
+        this.runAnswered = 0;
+        this.runCorrect = 0;
+        this.mistakes = [];
+
+        this.questionQueue = MathEngine.buildQueue(this.data.settings.topic);
+        this.currentQuestionIndex = 0;
+        this.responseTimes = [];
+        this.speedTierCounts = { lightning: 0, fast: 0, good: 0, normal: 0 };
+
+        this.targetLane = 1;
+        this.playerX = CONFIG.LANES[1];
+        this.playerY = 0;
+        this.playerVy = 0;
+        this.isGrounded = true;
+        this.slideTimer = 0;
+        this.isDashing = false;
+        this.dashTimer = 0;
+        this.lockedResponseTime = null;
+        this.patrolZ = 6.8;
+
+        this.focusCharge = 100;
+        this.focusActive = false;
+        this.timeScale = 1.0;
+
+        this.obstacleTimer = 2.0;
+        this.gateRestTimer = 0.5;
+
+        this.dom.focusVignette.classList.remove("active");
+        this.dom.dangerBorder.classList.remove("active");
+        this.dom.mathHudWrapper.classList.remove("active");
+        this.dom.hudLayer.classList.add("visible");
+        this.dom.btnFocus.classList.remove("active-skill");
+
+        if (this.data.settings.mobileControls) {
+          this.dom.mobileControls.classList.add("visible");
+        } else {
+          this.dom.mobileControls.classList.remove("visible");
+        }
+
+        this.buildHeartIcons();
+        this.renderHearts(-1);
+        this.updateHUD();
+        this.runCountdown();
+      }
+
+      runCountdown() {
+        this.state = "COUNTDOWN";
+        let count = 3;
+        this.dom.countdownOverlay.classList.add("active");
+        this.dom.countdownNumber.textContent = String(count);
+        SoundEngine.playCountdown(false);
+
+        const self = this;
+        const step = function () {
+          if (self.state !== "COUNTDOWN") return;
+          count--;
+          if (count > 0) {
+            self.dom.countdownNumber.textContent = String(count);
+            self.dom.countdownNumber.style.animation = "none";
+            void self.dom.countdownNumber.offsetWidth;
+            self.dom.countdownNumber.style.animation = "popScale 0.72s var(--ease-bouncy)";
+            SoundEngine.playCountdown(false);
+            setTimeout(step, 620);
+          } else {
+            self.dom.countdownNumber.textContent = "GO!";
+            SoundEngine.playCountdown(true);
+            setTimeout(function () {
+              self.dom.countdownOverlay.classList.remove("active");
+              if (self.state === "COUNTDOWN") {
+                self.state = "PLAYING";
+                self.lastFrameTime = performance.now();
+              }
+            }, 340);
+          }
+        };
+        setTimeout(step, 620);
+      }
+
+      pauseGame() {
+        if (this.state !== "PLAYING") return;
+        this.state = "PAUSED";
+        this.focusActive = false;
+        this.timeScale = 1.0;
+        this.dom.focusVignette.classList.remove("active");
+        this.dom.btnFocus.classList.remove("active-skill");
+        this.dom.pauseOverlay.classList.add("active");
+        SoundEngine.playClick();
+      }
+
+      resumeGame() {
+        if (this.state !== "PAUSED") return;
+        this.dom.pauseOverlay.classList.remove("active");
+        this.state = "PLAYING";
+        this.lastFrameTime = performance.now();
+        SoundEngine.playClick();
+      }
+
+      returnToMenu() {
+        SoundEngine.playClick();
+        this.state = "MENU";
+        this.focusActive = false;
+        this.isDashing = false;
+        this.timeScale = 1.0;
+        this.clearWorldEntities();
+        this.hideAllOverlays();
+        this.dom.hudLayer.classList.remove("visible");
+        this.dom.mathHudWrapper.classList.remove("active");
+        this.dom.focusVignette.classList.remove("active");
+        this.dom.dangerBorder.classList.remove("active");
+        this.dom.mobileControls.classList.remove("visible");
+        this.syncMenuUI();
+        this.dom.menuOverlay.classList.add("active");
+      }
+
+      triggerGameOver(reasonText, isVictory) {
+        this.state = "GAMEOVER";
+        this.focusActive = false;
+        this.isDashing = false;
+        this.timeScale = 1.0;
+        this.dom.focusVignette.classList.remove("active");
+        this.dom.dangerBorder.classList.remove("active");
+        this.dom.mathHudWrapper.classList.remove("active");
+        this.dom.mobileControls.classList.remove("visible");
+
+        if (isVictory) {
+          SoundEngine.playStreakFanfare();
+        }
+
+        const finalScore = Math.floor(this.score);
+        if (finalScore > this.data.highScore) {
+          this.data.highScore = finalScore;
+        }
+        const curTopic = this.data.settings.topic || "all";
+        const prevTopicBest = this.data.highScoresByTopic[curTopic] || 0;
+        if (finalScore > prevTopicBest) {
+          this.data.highScoresByTopic[curTopic] = finalScore;
+        }
+        this.data.totalStars += this.stars;
+        StorageManager.save(this.data);
+
+        const totalInQueue = this.questionQueue.length || 60;
+        const acc = this.runAnswered > 0 ? Math.round((this.runCorrect / this.runAnswered) * 100) : 0;
+        const sumTime = this.responseTimes.reduce(function (a, b) { return a + b; }, 0);
+        const avgTime = this.responseTimes.length > 0 ? (sumTime / this.responseTimes.length).toFixed(1) : "0.0";
+
+        let earnedStars = 1;
+        if (isVictory || (this.runCorrect >= 10 && acc >= 65) || finalScore >= 2000) earnedStars = 2;
+        if ((isVictory && acc >= 80) || (this.runCorrect >= 25 && acc >= 85) || finalScore >= 6000) earnedStars = 3;
+
+        this.dom.gameoverReason.textContent = reasonText;
+        this.dom.goHighScore.textContent = this.data.highScore.toLocaleString();
+        this.dom.goScore.textContent = finalScore.toLocaleString();
+        this.dom.goSolved.textContent = this.runCorrect + " / " + totalInQueue;
+        this.dom.goAccuracy.textContent = acc + "%";
+        this.dom.goAvgTime.textContent = avgTime + " วิ";
+        this.dom.goTierLightning.textContent = String(this.speedTierCounts.lightning);
+        this.dom.goTierFast.textContent = String(this.speedTierCounts.fast);
+        this.dom.goTierGood.textContent = String(this.speedTierCounts.good);
+        this.dom.goTierNormal.textContent = String(this.speedTierCounts.normal);
+        this.dom.mistakeCountBadge.textContent = String(this.mistakes.length);
+
+        const starEls = this.dom.goStarsContainer.querySelectorAll(".rating-star");
+        for (let i = 0; i < starEls.length; i++) {
+          starEls[i].classList.toggle("earned", i < earnedStars);
+          starEls[i].classList.toggle("unearned", i >= earnedStars);
+        }
+
+        if (isVictory && earnedStars === 3) {
+          this.dom.goEncourageTitle.textContent = "สุดยอดระดับท็อป! พิชิตครบทุกข้อพร้อม 3 ดาว ✦";
+          this.dom.goEncourageSub.textContent = "ความไวเฉลี่ย " + avgTime + " วินาทีต่อข้อ คุณครูต้องปลื้มสุดๆ แน่เลย!";
+        } else if (earnedStars === 3) {
+          this.dom.goEncourageTitle.textContent = "เก่งมากเลย! ได้ครบ 3 ดาวเต็ม ✦";
+          this.dom.goEncourageSub.textContent = "ตอบไวเฉลี่ย " + avgTime + " วิ คิดเลขเป๊ะมาก!";
+        } else if (earnedStars === 2) {
+          this.dom.goEncourageTitle.textContent = "ทำได้ดีมาก! อีกนิดเดียวก็ 3 ดาวแล้ว";
+          this.dom.goEncourageSub.textContent = "ลองกดดูแท็บทบทวนข้อที่พลาดด้านล่างเพื่อเก็บ 3 ดาวเต็มนะ";
+        } else {
+          this.dom.goEncourageTitle.textContent = "สู้ๆ นะ! ลองใหม่อีกรอบต้องปังแน่";
+          this.dom.goEncourageSub.textContent = "แวะอ่าน สรุปสูตรน่ารักๆ แล้วกด Space พุ่งตอบไวเพื่อรับ +300 คะแนนดูนะ!";
+        }
+
+        this.renderMistakesList();
+        this.switchGameOverTab("tab-summary");
+        this.dom.gameoverOverlay.classList.add("active");
+      }
+
+      clearWorldEntities() {
+        if (this.webglReady) {
+          for (let i = 0; i < this.obstacles.length; i++) {
+            this.scene.remove(this.obstacles[i].group);
+          }
+          for (let i = 0; i < this.starCoins.length; i++) {
+            this.scene.remove(this.starCoins[i].mesh);
+          }
+          for (let i = 0; i < this.mathWaves.length; i++) {
+            if (this.mathWaves[i].group) this.scene.remove(this.mathWaves[i].group);
+            this.mathWaves[i].textures.forEach(function (t) { t.dispose(); });
+          }
+        }
+        this.obstacles = [];
+        this.starCoins = [];
+        this.mathWaves = [];
+        this.activeMathWave = null;
+        this.particles.clear();
+      }
+
+      hideAllOverlays() {
+        this.dom.menuOverlay.classList.remove("active");
+        this.dom.formulaOverlay.classList.remove("active");
+        this.dom.pauseOverlay.classList.remove("active");
+        this.dom.gameoverOverlay.classList.remove("active");
+        this.dom.statsOverlay.classList.remove("active");
+        this.dom.countdownOverlay.classList.remove("active");
+      }
+
+      /* -----------------------------------------------------------------------
+         PLAYER ACTIONS (LANE SWITCH, DIRECT SELECT, TURBO DASH, JUMP, SLIDE)
+         ----------------------------------------------------------------------- */
+      moveLane(delta) {
+        if (this.state !== "PLAYING" || this.isDashing) return;
+        const next = Math.max(0, Math.min(2, this.targetLane + delta));
+        if (next !== this.targetLane) {
+          this.targetLane = next;
+          SoundEngine.playLaneSwitch();
+          this.syncChoiceLaneHighlight();
+        }
+      }
+
+      selectLaneOrDash(laneIndex) {
+        if (this.state !== "PLAYING" || this.isDashing) return;
+        if (laneIndex === this.targetLane) {
+          this.triggerTurboDash();
+        } else {
+          this.targetLane = laneIndex;
+          SoundEngine.playLaneSwitch();
+          this.syncChoiceLaneHighlight();
+        }
+      }
+
+      triggerTurboDash() {
+        if (this.state !== "PLAYING" || this.isDashing) return;
+        if (!this.activeMathWave || this.activeMathWave.resolved) return;
+
+        this.isDashing = true;
+        this.dashTimer = CONFIG.DASH_DURATION;
+        this.dashStartZ = this.activeMathWave.z;
+        this.lockedResponseTime = Math.max(0.1, Math.min(CONFIG.QUESTION_PREVIEW_SECONDS, this.activeMathWave.elapsed));
+        this.dom.btnTurboDash.disabled = true;
+
+        for (let i = 0; i < this.obstacles.length; i++) {
+          const o = this.obstacles[i];
+          if (o.z < 2 && o.z > this.activeMathWave.z - 5) {
+            o.hit = true;
+          }
+        }
+
+        SoundEngine.playDash();
+        this.particles.burstCelebration(this.playerX, 1.2, 0.2, 12);
+      }
+
+      jump() {
+        if (this.state !== "PLAYING" || this.isDashing) return;
+        if (this.isGrounded) {
+          this.playerVy = CONFIG.JUMP_VELOCITY;
+          this.isGrounded = false;
+          this.slideTimer = 0;
+          this.jumpSquash = 1.0;
+          SoundEngine.playJump();
+        }
+      }
+
+      slide() {
+        if (this.state !== "PLAYING" || this.isDashing) return;
+        if (!this.isGrounded) {
+          this.playerVy = -26;
+        }
+        this.slideTimer = CONFIG.SLIDE_DURATION;
+        SoundEngine.playSlide();
+      }
+
+      toggleFocusSlowMo() {
+        if (this.state !== "PLAYING") return;
+        if (this.focusActive) {
+          this.focusActive = false;
+          this.timeScale = 1.0;
+          this.dom.focusVignette.classList.remove("active");
+          this.dom.btnFocus.classList.remove("active-skill");
+          SoundEngine.playFocusOff();
+        } else if (this.focusCharge >= 20) {
+          this.focusActive = true;
+          this.timeScale = CONFIG.FOCUS_TIME_SCALE;
+          this.dom.focusVignette.classList.add("active");
+          this.dom.btnFocus.classList.add("active-skill");
+          SoundEngine.playFocusOn();
+          this.showToast("Focus Slow-Mo เปิดแล้ว! คิดเลขสบายๆ ได้เลย", "info", 1800);
+        }
+      }
+
+      /* -----------------------------------------------------------------------
+         FEEDBACK, HEARTS & SCORING
+         ----------------------------------------------------------------------- */
+      showToast(message, type, duration) {
+        const toast = this.dom.learningToast;
+        toast.textContent = message;
+        toast.className = "show toast-" + (type || "info");
+        if (this.toastTimer) clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(function () {
+          toast.classList.remove("show");
+        }, duration || 2200);
+      }
+
+      triggerScreenFlash(kind) {
+        const el = this.dom.screenFlash;
+        el.className = kind === "correct" ? "flash-correct" : "flash-wrong";
+        setTimeout(function () {
+          el.className = "";
+        }, 220);
+      }
+
+      buildHeartIcons() {
+        const container = this.dom.hudHearts;
+        container.innerHTML = "";
+        for (let i = 0; i < this.maxHearts; i++) {
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("class", "heart-icon filled");
+          svg.setAttribute("viewBox", "0 0 24 24");
+          svg.innerHTML = "<path d=\"M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z\"></path>";
+          container.appendChild(svg);
+        }
+      }
+
+      renderHearts(popIndex) {
+        this.dom.hudHeartBadge.textContent = "♥ " + this.hearts + "/" + this.maxHearts;
+        const icons = this.dom.hudHearts.querySelectorAll(".heart-icon");
+        for (let i = 0; i < icons.length; i++) {
+          const isFilled = i < this.hearts;
+          icons[i].classList.toggle("filled", isFilled);
+          icons[i].classList.toggle("empty", !isFilled);
+          icons[i].classList.remove("pop");
+          if (i === popIndex) {
+            void icons[i].offsetWidth;
+            icons[i].classList.add("pop");
+          }
+        }
+        this.dom.dangerBorder.classList.toggle("active", this.hearts === 1 && this.state === "PLAYING");
+      }
+
+      handleMistakeOrHit(reasonLabel, mathProblem, chosenText, responseSec) {
+        SoundEngine.playWrong();
+        this.triggerScreenFlash("wrong");
+        this.cameraShake = 0.42;
+        this.combo = 1;
+        this.streak = 0;
+        this.hearts = Math.max(0, this.hearts - 1);
+        this.renderHearts(-1);
+
+        if (mathProblem) {
+          this.runAnswered++;
+          if (typeof responseSec === "number") {
+            this.responseTimes.push(responseSec);
+          }
+          this.data.totalAnswered++;
+          if (this.data.topicStats[mathProblem.topic]) {
+            this.data.topicStats[mathProblem.topic].total++;
+          }
+          this.mistakes.push({
+            topicLabel: mathProblem.topicLabel,
+            question: mathProblem.question,
+            chosen: chosenText,
+            correct: mathProblem.answer,
+            explain: mathProblem.explain
+          });
+          const gentle = CONFIG.ENCOURAGE_TRY_AGAIN[Math.floor(Math.random() * CONFIG.ENCOURAGE_TRY_AGAIN.length)];
+          this.showToast(gentle + " (เฉลย: " + mathProblem.answer + ")", "error", 2800);
+        } else {
+          this.showToast("อุ๊ย ชนสิ่งกีดขวาง! หัวใจลดลง 1 ดวง", "error", 2000);
+        }
+
+        if (this.hearts <= 0) {
+          this.triggerGameOver(reasonLabel, false);
+        }
+      }
+
+      handleCorrectGate(problem, responseSec) {
+        this.runAnswered++;
+        this.runCorrect++;
+        this.responseTimes.push(responseSec);
+        this.data.totalAnswered++;
+        this.data.totalCorrect++;
+        if (this.data.topicStats[problem.topic]) {
+          this.data.topicStats[problem.topic].total++;
+          this.data.topicStats[problem.topic].correct++;
+        }
+
+        const tier = MathEngine.getSpeedTier(responseSec);
+        this.speedTierCounts[tier.id] = (this.speedTierCounts[tier.id] || 0) + 1;
+
+        this.streak++;
+        this.combo = Math.min(10, this.combo + 1);
+        this.maxCombo = Math.max(this.maxCombo, this.combo);
+
+        const streakBonus = Math.min(100, (this.combo - 1) * 15);
+        const totalGain = tier.points + streakBonus;
+        this.score += totalGain;
+        this.focusCharge = Math.min(100, this.focusCharge + 25);
+
+        this.triggerScreenFlash("correct");
+        this.particles.burstCelebration(this.playerX, 1.8, -0.4, 24);
+
+        // Answering 3 in a row restores +1 heart up to maxHearts
+        let restoredHeart = false;
+        if (this.streak % 3 === 0 && this.hearts < this.maxHearts) {
+          this.hearts++;
+          this.renderHearts(this.hearts - 1);
+          restoredHeart = true;
+        }
+
+        if (tier.id === "lightning" || this.streak >= 3) {
+          SoundEngine.playStreakFanfare();
+        } else {
+          SoundEngine.playCorrect();
+        }
+
+        this.dom.hudCombo.classList.add("bump");
+        const comboEl = this.dom.hudCombo;
+        setTimeout(function () { comboEl.classList.remove("bump"); }, 220);
+
+        const praise = CONFIG.PRAISE_MESSAGES[Math.floor(Math.random() * CONFIG.PRAISE_MESSAGES.length)];
+        const heartNote = restoredHeart ? " • ได้หัวใจคืน +1 ♥" : "";
+        this.showToast(praise + " " + tier.label + " +" + totalGain + " (" + responseSec.toFixed(1) + " วิ)" + heartNote, "success", 2400);
+      }
+
+      /* -----------------------------------------------------------------------
+         MAIN ANIMATION & SIMULATION LOOP
+         ----------------------------------------------------------------------- */
+      update(rawDt) {
+        const clampedDt = Math.min(rawDt, 0.05);
+
+        if (this.state === "MENU" || this.state === "GAMEOVER") {
+          if (this.webglReady) {
+            this.animateScenery(clampedDt * 7);
+            this.animateIdleMenuRunner();
+            this.updateCamera(clampedDt, true);
+            this.renderer.render(this.scene, this.camera);
+          }
+          return;
+        }
+
+        if (this.state === "PAUSED" || this.state === "COUNTDOWN") {
+          if (this.webglReady) {
+            this.updateCamera(clampedDt, false);
+            this.renderer.render(this.scene, this.camera);
+          }
+          return;
+        }
+
+        // === PLAYING STATE ===
+        if (this.focusActive && !this.isDashing) {
+          this.focusCharge -= CONFIG.FOCUS_DRAIN_RATE * clampedDt;
+          if (this.focusCharge <= 0) {
+            this.focusCharge = 0;
+            this.toggleFocusSlowMo();
+          }
+        } else {
+          this.focusCharge = Math.min(100, this.focusCharge + CONFIG.FOCUS_PASSIVE_REGEN * clampedDt);
+        }
+
+        const dt = this.isDashing ? clampedDt : (clampedDt * this.timeScale);
+        const diff = this.getDiff();
+
+        this.speed = Math.min(diff.maxSpeed, this.speed + diff.accel * dt);
+        const visualSpeed = this.isDashing ? this.speed * 3.8 : this.speed;
+        const moveDist = visualSpeed * dt;
+
+        // Smooth Lane Switching
+        const targetX = CONFIG.LANES[this.targetLane];
+        const dx = targetX - this.playerX;
+        this.playerX += dx * Math.min(1, CONFIG.LANE_SWITCH_SPEED * clampedDt);
+
+        // Jump & Gravity
+        if (!this.isGrounded) {
+          this.playerVy += CONFIG.GRAVITY * dt;
+          this.playerY += this.playerVy * dt;
+          if (this.playerY <= 0) {
+            this.playerY = 0;
+            this.playerVy = 0;
+            this.isGrounded = true;
+            this.jumpSquash = -0.6;
+          }
+        }
+        this.jumpSquash *= Math.pow(0.08, clampedDt);
+
+        if (this.slideTimer > 0) {
+          this.slideTimer = Math.max(0, this.slideTimer - dt);
+        }
+
+        // Patrol Buddy Distance
+        const heartRatio = this.hearts / Math.max(1, this.maxHearts);
+        const desiredPatrolZ = heartRatio > 0.65 ? 7.6 : (heartRatio > 0.3 ? 4.4 : 2.1);
+        this.patrolZ += (desiredPatrolZ - this.patrolZ) * Math.min(1, 3.6 * dt);
+
+        if (this.webglReady) {
+          this.animateScenery(moveDist);
+          this.particles.update(dt);
+
+          this.dustTimer -= dt;
+          if (this.dustTimer <= 0 && (this.patrolZ < 6.5 || this.isDashing)) {
+            this.particles.spawnDustPuff(
+              this.isDashing ? this.playerX : this.patrol.group.position.x,
+              0,
+              this.isDashing ? 0.5 : this.patrolZ
+            );
+            this.dustTimer = this.isDashing ? 0.06 : 0.22;
+          }
+
+          this.animateCharacters(dt, visualSpeed, dx);
+
+          this.obstacleTimer -= dt;
+          if (this.obstacleTimer <= 0) {
+            this.spawnObstacleWave();
+            this.obstacleTimer = diff.obstacleInterval * (0.9 + Math.random() * 0.35);
+          }
+
+          this.updateObstacles(moveDist);
+          this.updateStarCoins(moveDist, dt);
+        }
+
+        // Sequential 60-Question Gate Spawner
+        if (!this.activeMathWave && this.currentQuestionIndex < this.questionQueue.length) {
+          this.gateRestTimer -= dt;
+          if (this.gateRestTimer <= 0) {
+            this.spawnNextMathGateWave();
+          }
+        }
+
+        this.updateMathWaves(dt, moveDist);
+
+        if (this.webglReady) {
+          this.updateCamera(clampedDt, false);
+          this.renderer.render(this.scene, this.camera);
+        }
+        this.updateHUD();
+      }
+
+      animateScenery(moveDist) {
+        for (let i = 0; i < this.laneDashes.length; i++) {
+          this.laneDashes[i].position.z += moveDist;
+          if (this.laneDashes[i].position.z > 16) {
+            this.laneDashes[i].position.z -= 40 * 5.2;
+          }
+        }
+        for (let i = 0; i < this.sceneryProps.length; i++) {
+          this.sceneryProps[i].position.z += moveDist;
+          if (this.sceneryProps[i].position.z > 20) {
+            this.sceneryProps[i].position.z -= 14 * 16;
+          }
+        }
+        for (let i = 0; i < this.clouds.length; i++) {
+          this.clouds[i].position.z += moveDist * 0.22;
+          if (this.clouds[i].position.z > 24) {
+            this.clouds[i].position.z = -145 - Math.random() * 20;
+          }
+        }
+      }
+
+      animateIdleMenuRunner() {
+        const t = performance.now() * 0.004;
+        this.runner.group.position.set(0, Math.abs(Math.sin(t)) * 0.18, 0);
+        this.runner.group.rotation.z = 0;
+        this.runner.body.scale.set(1, 1, 1);
+        this.runner.body.position.y = 0;
+        this.runner.body.rotation.x = 0;
+        this.runner.rightArm.rotation.z = -2.4 + Math.sin(t * 2.4) * 0.35;
+        this.runner.rightArm.rotation.x = 0;
+        this.runner.leftArm.rotation.z = 0.2;
+        this.runner.leftArm.rotation.x = Math.sin(t) * 0.2;
+        this.runner.leftLeg.rotation.x = 0;
+        this.runner.rightLeg.rotation.x = 0;
+
+        this.patrol.group.position.set(1.6, Math.abs(Math.sin(t + 1)) * 0.12, 3.6);
+        this.patrol.tail.position.x = Math.sin(t * 4) * 0.14;
+      }
+
+      animateCharacters(dt, currentSpeed, leanDx) {
+        this.runCycle += dt * (currentSpeed * 0.56);
+        const swing = Math.sin(this.runCycle) * 0.85;
+        const bounce = this.isGrounded ? Math.abs(Math.cos(this.runCycle)) * 0.15 : 0;
+
+        this.runner.group.position.set(this.playerX, this.playerY, CONFIG.PLAYER_Z);
+        this.runner.group.rotation.z = THREE.MathUtils.clamp(-leanDx * 0.14, -0.26, 0.26);
+        this.runner.rightArm.rotation.z = 0;
+        this.runner.leftArm.rotation.z = 0;
+
+        if (this.slideTimer > 0) {
+          this.runner.body.scale.set(1.18, 0.5, 1.15);
+          this.runner.body.position.y = 0.08;
+          this.runner.body.rotation.x = -0.32;
+        } else {
+          const sy = 1 + this.jumpSquash * 0.22;
+          const sx = 1 - this.jumpSquash * 0.14;
+          this.runner.body.scale.set(sx, sy, sx);
+          this.runner.body.position.y = bounce;
+          this.runner.body.rotation.x = this.isGrounded ? 0.14 : -0.16;
+        }
+
+        this.runner.leftLeg.rotation.x = this.isGrounded ? swing : 0.45;
+        this.runner.rightLeg.rotation.x = this.isGrounded ? -swing : -0.35;
+        this.runner.leftArm.rotation.x = -swing * 0.9;
+        this.runner.rightArm.rotation.x = swing * 0.9;
+
+        this.patrol.group.position.x += (this.playerX - this.patrol.group.position.x) * Math.min(1, 6.5 * dt);
+        this.patrol.group.position.z = this.patrolZ;
+        this.patrol.body.position.y = Math.abs(Math.cos(this.runCycle * 1.15)) * 0.16;
+        this.patrol.body.rotation.z = Math.sin(this.runCycle * 1.15) * 0.11;
+        this.patrol.tail.position.x = Math.sin(this.runCycle * 2.5) * 0.14;
+
+        const pSwing = Math.sin(this.runCycle * 1.15) * 0.85;
+        this.patrol.leftLeg.rotation.x = pSwing;
+        this.patrol.rightLeg.rotation.x = -pSwing;
+        this.patrol.badge.rotation.y += 4 * dt;
+        this.patrol.capStar.rotation.y += 4 * dt;
+      }
+
+      updateObstacles(moveDist) {
+        const playerMinY = this.playerY;
+        const playerMaxY = this.slideTimer > 0 ? this.playerY + 0.92 : this.playerY + 1.92;
+
+        for (let i = this.obstacles.length - 1; i >= 0; i--) {
+          const o = this.obstacles[i];
+          o.z += moveDist;
+          o.group.position.z = o.z;
+
+          if (!o.hit && !this.isDashing && Math.abs(o.z - CONFIG.PLAYER_Z) < o.halfD + 0.36) {
+            if (Math.abs(o.x - this.playerX) < o.halfW + 0.2) {
+              if (playerMaxY > o.minY + 0.08 && playerMinY < o.maxY - 0.08) {
+                o.hit = true;
+                this.handleMistakeOrHit("✦ น้องหมาสารวัตรวิ่งตามทันแล้ว!", null, null, null);
+              }
+            }
+          }
+
+          if (o.z > 16) {
+            this.scene.remove(o.group);
+            this.obstacles.splice(i, 1);
+          }
+        }
+      }
+
+      updateStarCoins(moveDist, dt) {
+        for (let i = this.starCoins.length - 1; i >= 0; i--) {
+          const c = this.starCoins[i];
+          c.z += moveDist;
+          c.mesh.position.z = c.z;
+          c.mesh.rotation.y += 3.5 * dt;
+
+          if (!c.collected && Math.abs(c.z - CONFIG.PLAYER_Z) < 1.1 && Math.abs(c.x - this.playerX) < 1.05) {
+            c.collected = true;
+            this.stars++;
+            this.score += 10;
+            SoundEngine.playStarCoin();
+            this.particles.burstCoins(c.x, 1.1, c.z);
+            this.scene.remove(c.mesh);
+            this.starCoins.splice(i, 1);
+            continue;
+          }
+
+          if (c.z > 16) {
+            this.scene.remove(c.mesh);
+            this.starCoins.splice(i, 1);
+          }
+        }
+      }
+
+      updateMathWaves(dt, moveDist) {
+        const diff = this.getDiff();
+
+        for (let i = this.mathWaves.length - 1; i >= 0; i--) {
+          const w = this.mathWaves[i];
+
+          if (w === this.activeMathWave && !w.resolved) {
+            if (this.isDashing) {
+              this.dashTimer -= dt;
+              const progress = 1 - Math.max(0, this.dashTimer / CONFIG.DASH_DURATION);
+              const t = progress * progress;
+              w.z = this.dashStartZ + (0.05 - this.dashStartZ) * t;
+              if (w.group) w.group.position.z = w.z;
+            } else {
+              w.elapsed += dt;
+              w.remainingTime = Math.max(0, CONFIG.QUESTION_PREVIEW_SECONDS - w.elapsed);
+              w.z = -(w.remainingTime * this.speed);
+              if (w.group) w.group.position.z = w.z;
+
+              this.dom.mathCountdownSec.textContent = w.remainingTime.toFixed(1) + "s";
+              const pct = (w.remainingTime / CONFIG.QUESTION_PREVIEW_SECONDS) * 100;
+              this.dom.mathProgressFill.style.width = pct + "%";
+
+              const liveTier = MathEngine.getSpeedTier(w.elapsed);
+              this.dom.mathSpeedTier.textContent = liveTier.label + " +" + liveTier.points;
+              this.dom.mathSpeedTier.className = "math-speed-tier " + liveTier.css;
+            }
+
+            if (w.z >= -0.25 || (this.isDashing && this.dashTimer <= 0)) {
+              w.resolved = true;
+              const responseSec = this.isDashing && this.lockedResponseTime !== null
+                ? this.lockedResponseTime
+                : Math.min(CONFIG.QUESTION_PREVIEW_SECONDS, w.elapsed);
+
+              this.isDashing = false;
+              this.lockedResponseTime = null;
+
+              const chosenGate = w.gates[this.targetLane];
+              if (chosenGate.isCorrect) {
+                this.handleCorrectGate(w.problem, responseSec);
+              } else {
+                this.handleMistakeOrHit(
+                  "✦ หัวใจหมดแล้ว มาทบทวนข้อที่พลาดกันนะ!",
+                  w.problem,
+                  chosenGate.choiceText,
+                  responseSec
+                );
+              }
+
+              this.setActiveMathHUD(null);
+              this.gateRestTimer = diff.restBetweenGates;
+
+              if (this.state === "PLAYING" && this.currentQuestionIndex >= this.questionQueue.length) {
+                const totalQ = this.questionQueue.length;
+                const self = this;
+                setTimeout(function () {
+                  if (self.state === "PLAYING") {
+                    self.triggerGameOver("🎉 พิชิตครบทั้ง " + totalQ + " ข้อเรียบร้อยแล้ว!", true);
+                  }
+                }, 850);
+              }
+            }
+          } else {
+            w.z += moveDist;
+            if (w.group) w.group.position.z = w.z;
+          }
+
+          if (w.z > 16) {
+            if (w.group) this.scene.remove(w.group);
+            w.textures.forEach(function (t) { t.dispose(); });
+            this.mathWaves.splice(i, 1);
+          }
+        }
+      }
+
+      updateCamera(dt, isMenu) {
+        let shakeX = 0;
+        let shakeY = 0;
+        if (this.cameraShake > 0) {
+          this.cameraShake = Math.max(0, this.cameraShake - dt * 2.2);
+          shakeX = (Math.random() - 0.5) * this.cameraShake;
+          shakeY = (Math.random() - 0.5) * this.cameraShake;
+        }
+
+        const targetFov = this.isDashing ? 72 : (this.focusActive ? 54 : 60 + Math.min(5, (this.speed - 18) * 0.2));
+        this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, 7 * dt);
+        this.camera.updateProjectionMatrix();
+
+        if (isMenu) {
+          const angle = performance.now() * 0.00045;
+          this.camera.position.set(
+            Math.sin(angle) * 3.4 + this.camOffsetX,
+            3.1 + this.camOffsetY,
+            -5.2
+          );
+          this.camera.lookAt(0, 1.35, 0.5);
+        } else {
+          const targetCamX = this.playerX * 0.45 + this.camOffsetX + shakeX;
+          const targetCamY = 4.9 + this.playerY * 0.28 + this.camOffsetY + shakeY;
+          this.camera.position.x += (targetCamX - this.camera.position.x) * Math.min(1, 8 * dt);
+          this.camera.position.y += (targetCamY - this.camera.position.y) * Math.min(1, 8 * dt);
+          this.camera.position.z = 8.8;
+          this.camera.lookAt(this.playerX * 0.22, 1.65, -16);
+        }
+      }
+
+      /* -----------------------------------------------------------------------
+         HUD & MODAL RENDERING
+         ----------------------------------------------------------------------- */
+      updateHUD() {
+        this.dom.hudScore.textContent = Math.floor(this.score).toLocaleString();
+        this.dom.hudCombo.textContent = "×" + this.combo;
+        this.dom.hudStars.textContent = this.stars.toLocaleString();
+
+        const heartRatio = this.hearts / Math.max(1, this.maxHearts);
+        if (heartRatio > 0.65) {
+          this.dom.hudPatrolText.textContent = "ห่างไกล";
+          this.dom.hudPatrolText.style.color = "var(--emerald)";
+          this.dom.hudPatrolBar.classList.remove("close");
+          this.dom.hudPatrolBar.style.width = Math.round(heartRatio * 100) + "%";
+        } else if (heartRatio > 0.3) {
+          this.dom.hudPatrolText.textContent = "กำลังตามมา";
+          this.dom.hudPatrolText.style.color = "var(--orange)";
+          this.dom.hudPatrolBar.classList.add("close");
+          this.dom.hudPatrolBar.style.width = Math.round(heartRatio * 100) + "%";
+        } else {
+          this.dom.hudPatrolText.textContent = "ใกล้มาก!";
+          this.dom.hudPatrolText.style.color = "var(--rose-heart)";
+          this.dom.hudPatrolBar.classList.add("close");
+          this.dom.hudPatrolBar.style.width = Math.max(15, Math.round(heartRatio * 100)) + "%";
+        }
+
+        const fPct = Math.round(this.focusCharge);
+        this.dom.hudFocusPct.textContent = fPct + "%";
+        this.dom.hudFocusBar.style.width = fPct + "%";
+        this.dom.btnFocus.disabled = !this.focusActive && this.focusCharge < 20;
+      }
+
+      syncMenuUI() {
+        this.dom.menuHighScore.textContent = this.data.highScore.toLocaleString();
+        const totalAcc = this.data.totalAnswered > 0
+          ? Math.round((this.data.totalCorrect / this.data.totalAnswered) * 100)
+          : 0;
+        this.dom.menuAccuracy.textContent = totalAcc + "%";
+
+        const muted = SoundEngine.isMuted();
+        this.dom.iconSoundOn.style.display = muted ? "none" : "block";
+        this.dom.iconSoundOff.style.display = muted ? "block" : "none";
+        this.dom.toggleMobileBtns.checked = Boolean(this.data.settings.mobileControls);
+
+        const self = this;
+        document.querySelectorAll("#topic-selector .topic-card").forEach(function (btn) {
+          btn.classList.toggle("selected", btn.dataset.topic === self.data.settings.topic);
+        });
+        document.querySelectorAll("#difficulty-selector .seg-btn").forEach(function (btn) {
+          btn.classList.toggle("selected", btn.dataset.diff === self.data.settings.difficulty);
+        });
+        document.querySelectorAll("#headwear-selector .hat-btn").forEach(function (btn) {
+          btn.classList.toggle("selected", btn.dataset.hat === self.data.settings.headwear);
+        });
+      }
+
+      renderMistakesList() {
+        const container = this.dom.mistakeListContainer;
+        container.innerHTML = "";
+
+        if (this.mistakes.length === 0) {
+          container.innerHTML = "<div class=\"empty-mistakes\"><strong style=\"font-size:1.05rem;\">เก่งมากเลย! รอบนี้ไม่มีข้อที่ตอบผิดเลย ✦</strong><br /><span style=\"font-size:0.84rem;\">ลองขยับไปโหมดท้าทายหรือเก็บสถิติไวสายฟ้าให้ครบทุกข้อดูนะ!</span></div>";
+          return;
+        }
+
+        this.mistakes.forEach(function (m, idx) {
+          const card = document.createElement("div");
+          card.className = "mistake-card";
+          card.innerHTML =
+            "<span class=\"mistake-topic\">ข้อที่ " + (idx + 1) + " • " + m.topicLabel + "</span>" +
+            "<div class=\"mistake-q\">" + m.question + "</div>" +
+            "<div class=\"mistake-answers\">" +
+              "<span class=\"ans-chip wrong\">คำตอบที่เลือก: " + m.chosen + "</span>" +
+              "<span class=\"ans-chip right\">คำตอบที่ถูก: " + m.correct + "</span>" +
+            "</div>" +
+            "<div class=\"mistake-steps\"><strong>วิธีคิดทีละขั้น:</strong><br />" + m.explain + "</div>";
+          container.appendChild(card);
+        });
+      }
+
+      renderStatsModal() {
+        this.dom.stHighScore.textContent = this.data.highScore.toLocaleString();
+        this.dom.stTotalCorrect.textContent = this.data.totalCorrect.toLocaleString();
+        this.dom.stTotalStars.textContent = this.data.totalStars.toLocaleString();
+
+        const container = this.dom.masteryListContainer;
+        container.innerHTML = "";
+
+        const self = this;
+        ["arith", "linear1", "roots", "real", "linear2"].forEach(function (key) {
+          const st = self.data.topicStats[key] || { correct: 0, total: 0 };
+          const pct = st.total > 0 ? Math.round((st.correct / st.total) * 100) : 0;
+          const row = document.createElement("div");
+          row.className = "mastery-item";
+          row.innerHTML =
+            "<div class=\"mastery-head\">" +
+              "<span>" + CONFIG.TOPICS[key].name + "</span>" +
+              "<span class=\"num-font\" style=\"color:var(--orange);\">" + st.correct + "/" + st.total + " (" + pct + "%)</span>" +
+            "</div>" +
+            "<div class=\"mastery-bar-bg\"><div class=\"mastery-bar-fill\" style=\"width:" + pct + "%;\"></div></div>";
+          container.appendChild(row);
+        });
+      }
+
+      switchGameOverTab(tabId) {
+        document.querySelectorAll("#gameover-overlay .tab-btn").forEach(function (btn) {
+          btn.classList.toggle("active", btn.dataset.tab === tabId);
+        });
+        document.querySelectorAll("#gameover-overlay .tab-panel").forEach(function (panel) {
+          panel.classList.toggle("active", panel.id === tabId);
+        });
+      }
+
+      /* -----------------------------------------------------------------------
+         UI & INPUT EVENT BINDINGS
+         ----------------------------------------------------------------------- */
+      bindUIEvents() {
+        const self = this;
+
+        document.querySelectorAll("#topic-selector .topic-card").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            SoundEngine.playClick();
+            self.data.settings.topic = btn.dataset.topic;
+            StorageManager.save(self.data);
+            self.syncMenuUI();
+          });
+        });
+
+        document.querySelectorAll("#difficulty-selector .seg-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            SoundEngine.playClick();
+            self.data.settings.difficulty = btn.dataset.diff;
+            StorageManager.save(self.data);
+            self.syncMenuUI();
+          });
+        });
+
+        document.querySelectorAll("#headwear-selector .hat-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            SoundEngine.playStarCoin();
+            const hat = btn.dataset.hat;
+            self.data.settings.headwear = hat;
+            if (self.webglReady && self.runner) {
+              self.runner.setHeadwear(hat);
+            }
+            StorageManager.save(self.data);
+            self.syncMenuUI();
+          });
+        });
+
+        this.dom.toggleMobileBtns.addEventListener("change", function (e) {
+          self.data.settings.mobileControls = e.target.checked;
+          StorageManager.save(self.data);
+        });
+
+        document.getElementById("btn-start-game").addEventListener("click", function () { self.startNewRun(); });
+        document.getElementById("btn-open-formulas").addEventListener("click", function () {
+          SoundEngine.playClick();
+          self.dom.formulaOverlay.classList.add("active");
+        });
+        document.getElementById("btn-open-stats").addEventListener("click", function () {
+          SoundEngine.playClick();
+          self.renderStatsModal();
+          self.dom.statsOverlay.classList.add("active");
+        });
+
+        const closeFormulas = function () {
+          SoundEngine.playClick();
+          self.dom.formulaOverlay.classList.remove("active");
+        };
+        document.getElementById("btn-close-formulas").addEventListener("click", closeFormulas);
+        document.getElementById("btn-formulas-done").addEventListener("click", closeFormulas);
+
+        const closeStats = function () {
+          SoundEngine.playClick();
+          self.dom.statsOverlay.classList.remove("active");
+        };
+        document.getElementById("btn-close-stats").addEventListener("click", closeStats);
+        document.getElementById("btn-stats-done").addEventListener("click", closeStats);
+        document.getElementById("btn-reset-stats").addEventListener("click", function () {
+          SoundEngine.playClick();
+          self.data = StorageManager.resetStats(self.data);
+          self.renderStatsModal();
+          self.syncMenuUI();
+          self.showToast("ล้างสถิติเรียบร้อยแล้ว เริ่มเก็บคะแนนใหม่ได้เลย!", "info", 2000);
+        });
+
+        this.dom.btnTurboDash.addEventListener("click", function () { self.triggerTurboDash(); });
+        this.dom.mathChoicesGrid.querySelectorAll(".choice-preview-card").forEach(function (card) {
+          card.addEventListener("click", function () {
+            const lane = Number(card.dataset.lane);
+            self.selectLaneOrDash(lane);
+          });
+        });
+
+        this.dom.btnMute.addEventListener("click", function () {
+          const next = !SoundEngine.isMuted();
+          SoundEngine.setMuted(next);
+          self.data.settings.muted = next;
+          StorageManager.save(self.data);
+          self.syncMenuUI();
+          if (!next) SoundEngine.playClick();
+        });
+        this.dom.btnPause.addEventListener("click", function () { self.pauseGame(); });
+        this.dom.btnFocus.addEventListener("click", function () { self.toggleFocusSlowMo(); });
+
+        document.getElementById("btn-resume").addEventListener("click", function () { self.resumeGame(); });
+        document.getElementById("btn-restart-pause").addEventListener("click", function () { self.startNewRun(); });
+        document.getElementById("btn-menu-pause").addEventListener("click", function () { self.returnToMenu(); });
+
+        document.getElementById("btn-play-again").addEventListener("click", function () { self.startNewRun(); });
+        document.getElementById("btn-go-menu").addEventListener("click", function () { self.returnToMenu(); });
+        document.querySelectorAll("#gameover-overlay .tab-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            SoundEngine.playClick();
+            self.switchGameOverTab(btn.dataset.tab);
+          });
+        });
+
+        document.getElementById("m-btn-left").addEventListener("click", function () { self.moveLane(-1); });
+        document.getElementById("m-btn-right").addEventListener("click", function () { self.moveLane(1); });
+        document.getElementById("m-btn-jump").addEventListener("click", function () { self.jump(); });
+        document.getElementById("m-btn-slide").addEventListener("click", function () { self.slide(); });
+      }
+
+      bindInputEvents() {
+        const self = this;
+
+        window.addEventListener("keydown", function (e) {
+          if (e.repeat) return;
+          const key = e.key.toLowerCase();
+
+          if (key === "arrowleft" || key === "a") {
+            self.moveLane(-1);
+          } else if (key === "arrowright" || key === "d") {
+            self.moveLane(1);
+          } else if (key === "1") {
+            self.selectLaneOrDash(0);
+          } else if (key === "2") {
+            self.selectLaneOrDash(1);
+          } else if (key === "3") {
+            self.selectLaneOrDash(2);
+          } else if (e.code === "Space" || key === "enter") {
+            if (self.state === "PLAYING") {
+              e.preventDefault();
+              if (self.activeMathWave && !self.activeMathWave.resolved) {
+                self.triggerTurboDash();
+              } else {
+                self.jump();
+              }
+            }
+          } else if (key === "arrowup" || key === "w") {
+            if (self.state === "PLAYING") e.preventDefault();
+            self.jump();
+          } else if (key === "arrowdown" || key === "s") {
+            self.slide();
+          } else if (key === "f") {
+            self.toggleFocusSlowMo();
+          } else if (key === "p" || key === "escape") {
+            if (self.state === "PLAYING") self.pauseGame();
+            else if (self.state === "PAUSED") self.resumeGame();
+          } else if (key === "m") {
+            self.dom.btnMute.click();
+          }
+        });
+
+        let touchStartX = 0;
+        let touchStartY = 0;
+        const viewport = this.dom.container;
+
+        viewport.addEventListener("touchstart", function (e) {
+          if (e.touches.length === 1) {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+          }
+        }, { passive: true });
+
+        viewport.addEventListener("touchend", function (e) {
+          if (self.state !== "PLAYING" || e.changedTouches.length === 0) return;
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          const dy = e.changedTouches[0].clientY - touchStartY;
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return;
+
+          if (Math.abs(dx) > Math.abs(dy)) {
+            self.moveLane(dx > 0 ? 1 : -1);
+          } else {
+            if (dy < 0) self.jump();
+            else self.slide();
+          }
+        }, { passive: true });
+
+        viewport.addEventListener("mousedown", function (e) {
+          self.mouseDrag = true;
+          self.lastPointerX = e.clientX;
+          self.lastPointerY = e.clientY;
+        });
+
+        window.addEventListener("mousemove", function (e) {
+          if (!self.mouseDrag || !self.webglReady) return;
+          const dx = (e.clientX - self.lastPointerX) * 0.008;
+          const dy = (e.clientY - self.lastPointerY) * 0.006;
+          self.lastPointerX = e.clientX;
+          self.lastPointerY = e.clientY;
+          self.camOffsetX = THREE.MathUtils.clamp(self.camOffsetX + dx, -2.0, 2.0);
+          self.camOffsetY = THREE.MathUtils.clamp(self.camOffsetY - dy, -0.8, 1.8);
+        });
+
+        window.addEventListener("mouseup", function () {
+          self.mouseDrag = false;
+        });
+      }
+
+      startLoop() {
+        const self = this;
+        const tick = function (now) {
+          requestAnimationFrame(tick);
+          const dt = (now - self.lastFrameTime) / 1000;
+          self.lastFrameTime = now;
+          self.update(dt > 0 ? dt : 0.016);
+        };
+        requestAnimationFrame(tick);
+      }
+    }
+
+    /* =========================================================================
+       ENTRY POINT (WINDOW ONLOAD)
+       ========================================================================= */
+    window.onload = function () {
+      try {
+        const game = new CutePrimeRunnerGame();
+        game.startLoop();
+      } catch (err) {
+        console.error("Failed to initialize PRIME RUNNER Cute Edition:", err);
+      }
+    };
+  </script>
+</body>
+</html>
